@@ -46,6 +46,18 @@ export class SupabaseStorageProvider implements StorageProvider {
     if (error) throw new Error(error.message);
   }
 
+  async move(from: string, to: string) {
+    if (from === to) return;
+    const { error } = await this.store.move(from, to);
+    if (error) {
+      // Resumable/idempotent: if a previous run already moved the bytes, the
+      // source is gone and the destination exists — treat that as success.
+      const dest = await this.stat(to).catch(() => ({ exists: false }));
+      if (dest.exists) return;
+      throw new Error(error.message);
+    }
+  }
+
   async ensureFolder() {
     // Object storage has no real folders.
   }

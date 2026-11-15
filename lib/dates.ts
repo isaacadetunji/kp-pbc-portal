@@ -1,8 +1,18 @@
-import { format, formatDistanceToNowStrict, parseISO } from "date-fns";
+import { differenceInCalendarDays, format, formatDistanceToNowStrict, parseISO } from "date-fns";
 
 /** Today's date in Lagos (WAT) as yyyy-MM-dd. */
 export function lagosToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
+}
+
+/** Whole days a due date is past today (Lagos). 0 when not past (or no date). */
+export function daysOverdue(due: string | null | undefined): number {
+  if (!due) return 0;
+  try {
+    return Math.max(0, differenceInCalendarDays(parseISO(lagosToday()), parseISO(due)));
+  } catch {
+    return 0;
+  }
 }
 
 export function isOverdue(due: string | null | undefined, status: string): boolean {

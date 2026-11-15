@@ -112,6 +112,8 @@ export interface Engagement {
   storage_root: string | null;
   pre_engagement_at: string | null;
   fieldwork_started_at: string | null;
+  /** True while stored files are still being relocated after a client change (0012). */
+  storage_move_pending?: boolean;
   planned_start: string | null;
   documents_due: string | null;
   report_due: string | null;
@@ -348,6 +350,8 @@ export interface MasterFolder {
   name: string;
   sort_order: number;
   is_active: boolean;
+  /** Category this folder belongs to (0011 taxonomy); null for ad-hoc folders. */
+  category_id?: string | null;
 }
 
 export type ReminderFrequency = "off" | "daily" | "weekdays" | "weekly";

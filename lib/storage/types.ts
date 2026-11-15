@@ -32,6 +32,9 @@ export interface StorageProvider {
   stat(path: string): Promise<{ exists: boolean; size?: number | null }>;
   openDownload(path: string): Promise<DownloadHandle>;
   remove(path: string): Promise<void>;
+  /** Relocate an object within the store (server-side copy+delete). Idempotent:
+   *  if the source is gone but the destination exists, succeeds. */
+  move(from: string, to: string): Promise<void>;
   /** Create a folder (no-op for flat object stores). */
   ensureFolder(path: string): Promise<void>;
 }

@@ -23,5 +23,6 @@ export class SharePointStorageProvider implements StorageProvider {
   async stat(): Promise<{ exists: boolean; size?: number | null }> { return this.notYet(); }
   async openDownload(): Promise<DownloadHandle> { return this.notYet(); }
   async remove(): Promise<void> { return this.notYet(); }
+  async move(): Promise<void> { return this.notYet(); }
   async ensureFolder(): Promise<void> { return this.notYet(); }
 }

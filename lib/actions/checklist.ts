@@ -121,14 +121,15 @@ export async function reorderCategories(ids: string[]): Promise<ActionResult> {
 // ---------------------------------------------------------------------------
 const folderName = z.string().trim().min(1, "Enter a folder name").max(120);
 
-export async function createFolder(name: string): Promise<ActionResult<MasterFolder>> {
+export async function createFolder(name: string, categoryId?: string | null): Promise<ActionResult<MasterFolder>> {
   try {
     const { supabase } = await checklistUser();
     const n = folderName.parse(name).replace(/\s+/g, " ");
+    const cat = categoryId ? z.string().uuid().parse(categoryId) : null;
     const { data: all } = await supabase.from("master_folders").select("name, sort_order");
     if ((all ?? []).some((f) => f.name.toLowerCase() === n.toLowerCase())) return { ok: false, error: "A folder with that name already exists." };
     const sort = Math.max(0, ...(all ?? []).map((f) => f.sort_order)) + 10;
-    const { data, error } = await supabase.from("master_folders").insert({ name: n, sort_order: sort }).select("*").single<MasterFolder>();
+    const { data, error } = await supabase.from("master_folders").insert({ name: n, sort_order: sort, category_id: cat }).select("*").single<MasterFolder>();
     if (error || !data) return { ok: false, error: friendlyError(error) };
     revalidateChecklist();
     return { ok: true, data };
@@ -235,7 +236,7 @@ export async function importChecklist(formData: FormData): Promise<ActionResult<
         category_id: categoryId,
         title: r.title,
         guidance: r.description || null,
-        default_folder: r.default_folder || "14 Other",
+        default_folder: r.default_folder || "Other requests",
         is_critical: toBool(r.is_critical),
         default_priority: priority,
         sort_order: Number.parseInt(r.sort_order, 10) || 0,
