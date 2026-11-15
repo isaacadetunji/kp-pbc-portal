@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CriticalBadge, ItemStatusBadge } from "@/components/status-badge";
 import { ItemDetailSheet } from "@/components/items/item-detail-sheet";
 import { AssigneeAvatars, LockBadge } from "@/components/items/assignees";
-import { fmtDate, fmtRequested, isOverdue, requestedDate } from "@/lib/dates";
+import { daysOverdue, fmtDate, fmtRequested, isOverdue, requestedDate } from "@/lib/dates";
 import type { EngagementProgress, EngagementStatus, Folder, ItemAssignee, Person, RequestItem } from "@/lib/types";
 import { progressTextClass } from "@/lib/progress";
 import { cn, pct } from "@/lib/utils";
@@ -253,8 +253,15 @@ export function PortalRequestList({
                           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                             <ItemStatusBadge status={i.status} audience="client" />
                             {i.due_date ? (
-                              <span className={cn("flex items-center gap-1 tabular", overdue && "font-semibold text-danger")}>
-                                <CalendarDays className="size-3" /> {overdue ? "Overdue · " : "Due "}{fmtDate(i.due_date)}
+                              <span className="flex items-center gap-1 tabular">
+                                <CalendarDays className="size-3 text-muted-foreground" />
+                                <span>
+                                  <span className="text-muted-foreground">Due date </span>
+                                  <span className="text-foreground">{fmtDate(i.due_date, "d MMM yyyy")}</span>
+                                  {overdue ? (
+                                    <span className="text-destructive"> ({daysOverdue(i.due_date)} day{daysOverdue(i.due_date) === 1 ? "" : "s"} overdue)</span>
+                                  ) : null}
+                                </span>
                               </span>
                             ) : null}
                             {fmtRequested(i) ? <span className="tabular text-subtle-foreground">{fmtRequested(i)}</span> : null}

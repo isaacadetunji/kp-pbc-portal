@@ -10,13 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CalendarSync } from "@/components/account/calendar-sync";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 import { friendlyError } from "@/lib/utils";
 
 type Factor = { id: string; friendly_name?: string; status: string; created_at: string };
 
-export function AccountSettings({ profile }: { profile: Profile }) {
+export function AccountSettings({ profile, calendarToken }: { profile: Profile; calendarToken?: string | null }) {
   const router = useRouter();
   const supabase = createClient();
   const [fullName, setFullName] = useState(profile.full_name);
@@ -105,6 +106,7 @@ export function AccountSettings({ profile }: { profile: Profile }) {
           </div>
         </CardContent>
       </Card>
+      {calendarToken ? <CalendarSync token={calendarToken} /> : null}
     </div>
   );
 }

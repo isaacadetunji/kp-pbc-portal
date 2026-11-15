@@ -179,7 +179,7 @@ select pg_temp.expect_error($$select public.submit_item((select id from public.r
 
 select set_config('test.f1', (select file_id::text from public.begin_upload(
   (select id from public.request_items where code='GEN-01'), 'CAC Certificate (2019).pdf', 'application/pdf', 20480)), false);
-select pg_temp.assert((select storage_path = 'PBC/Adebayo Foods Plc/SA-2026-0001/01 Permanent File/GEN-01_CAC Certificate (2019)_v1.pdf'
+select pg_temp.assert((select storage_path = 'PBC/Adebayo Foods Plc/SA-2026-0001/Incorporation constitution/GEN-01_CAC Certificate (2019)_v1.pdf'
   from public.request_item_files where id = current_setting('test.f1')::uuid), 'storage path follows convention');
 select pg_temp.expect_error($$select public.complete_upload(current_setting('test.f1')::uuid, auth.uid(), 'abc')$$, 'permission denied',
   'client cannot mark an upload complete (server-verified only)');
@@ -321,7 +321,7 @@ select pg_temp.assert((select guidance like 'Updated%' from public.request_items
 
 -- custom items and deletion
 select pg_temp.assert(public.add_request_item(current_setting('test.eng')::uuid,
-  (select id from public.engagement_folders where engagement_id = current_setting('test.eng')::uuid and name = '14 Other'),
+  (select id from public.engagement_folders where engagement_id = current_setting('test.eng')::uuid and name = 'Other requests'),
   'Schedule of donations', 'List all donations with receipts') is not null, 'custom item added');
 select pg_temp.assert((select code = 'C-001' and issued_at is not null from public.request_items where title = 'Schedule of donations'),
   'custom item code C-001, issued immediately on a live engagement');
@@ -1063,7 +1063,17 @@ insert into public.master_folders (name, sort_order) values ('  19   Test   Fold
 select pg_temp.assert((select count(*) = 1 from public.master_folders where name = '19 Test Folder'), 'admin adds a default folder (name tidied)');
 select pg_temp.expect_error($$insert into public.master_folders (name) values ('19 TEST FOLDER')$$, 'duplicate',
   'folder names are unique (case-insensitive)');
-select pg_temp.assert((select count(*) = 18 from public.master_folders where name ~ '^(0[1-9]|1[0-8]) '), 'seeded default folders 01-18 exist');
+select pg_temp.assert((select count(*) = 7 from public.master_categories
+  where code in ('PAF','CYAF','FSA','SPEC','CONF','COMP','OSR')), 'the 7 taxonomy categories exist');
+select pg_temp.assert((select count(*) >= 40 from public.master_folders f join public.master_categories c on c.id = f.category_id),
+  'managed folders are filed under a category');
+select pg_temp.assert(
+      (select c.code from public.master_checklist_items mi join public.master_categories c on c.id = mi.category_id where mi.code = 'GEN-01') = 'PAF'
+  and (select default_folder from public.master_checklist_items where code = 'GEN-01') = 'Incorporation & constitution'
+  and (select c.code from public.master_checklist_items mi join public.master_categories c on c.id = mi.category_id where mi.code = 'FST-04') = 'SPEC'
+  and (select c.code from public.master_checklist_items mi join public.master_categories c on c.id = mi.category_id where mi.code = 'FST-06') = 'COMP'
+  and (select c.code from public.master_checklist_items mi join public.master_categories c on c.id = mi.category_id where mi.code = 'CSH-03') = 'CONF',
+  'taxonomy remap: GEN-01 PAF, FST-04 SPEC, FST-06 COMP, CSH-03 CONF');
 insert into public.master_checklist_items (code, category_id, title, default_folder, default_priority, is_critical)
 values ('TST-01', (select id from public.master_categories where code = 'TST'), 'Test item', '19 Test Folder', 'normal', true);
 insert into public.master_checklist_items (code, category_id, title, default_folder)
@@ -1129,7 +1139,7 @@ select pg_temp.assert(public.add_master_items_to_engagement(current_setting('tes
 select pg_temp.assert((select file_class = 'current' from public.request_items where engagement_id = current_setting('test.eng4')::uuid and code = 'JNL-01')
   and (select file_class = 'permanent' from public.request_items where engagement_id = current_setting('test.eng4')::uuid and code = 'ITE-01'),
   'file class copied by add_master_items_to_engagement');
-select pg_temp.assert((select count(*) = 1 from public.engagement_folders where engagement_id = current_setting('test.eng4')::uuid and name = '15 Journals'),
+select pg_temp.assert((select count(*) = 1 from public.engagement_folders where engagement_id = current_setting('test.eng4')::uuid and name = 'Tests of journals'),
   'new default folder created on the engagement');
 select pg_temp.assert((select priority = 'normal' from public.request_items where engagement_id = current_setting('test.eng4')::uuid and code = 'TST-01'),
   'add_master_items keeps the master priority');
@@ -1374,16 +1384,51 @@ select pg_temp.assert((select not is_locked and locked_by is null from public.re
   'the locker unlocks its own lock and locked_by clears');
 
 -- (6) Any team member may change the engagement's client; it is audit-logged, and
--- switching to a non-existent client is rejected.
+-- switching to a non-existent client is rejected. Changing the client ALSO rewrites
+-- the logical folder paths and flags a physical file move (0012).
+-- Seed one already-stored object under the OLD root (direct insert as super).
+select pg_temp.as_super();
+select set_config('test.eng5_oldroot', (select storage_root from public.engagements where id = current_setting('test.eng5')::uuid), false);
+insert into public.request_item_files (request_item_id, engagement_id, version_no, file_name, size_bytes, storage_path, upload_state, uploaded_by)
+values (current_setting('test.li')::uuid, current_setting('test.eng5')::uuid, 1, 'cac.pdf', 100,
+        current_setting('test.eng5_oldroot') || '/Incorporation constitution/GEN-01_cac_v1.pdf', 'stored',
+        (select id from public.profiles where email = 'member@kp.test'));
+select set_config('test.eng5_oldfile', current_setting('test.eng5_oldroot') || '/Incorporation constitution/GEN-01_cac_v1.pdf', false);
+
 select pg_temp.act_as('member@kp.test');
 select public.change_engagement_client(current_setting('test.eng5')::uuid, '22222222-2222-2222-2222-222222222222');
 select pg_temp.assert((select client_id = '22222222-2222-2222-2222-222222222222' from public.engagements where id = current_setting('test.eng5')::uuid),
   'a team member re-mapped the engagement to another client');
+select pg_temp.assert((select storage_root = 'PBC/Other Co Ltd/' || code from public.engagements where id = current_setting('test.eng5')::uuid),
+  'storage_root is re-rooted to the new client on a client change');
+select pg_temp.assert((select storage_move_pending from public.engagements where id = current_setting('test.eng5')::uuid),
+  'a stored object under the old root flags storage_move_pending = true');
+select pg_temp.assert(
+      (select count(*) = 0 from public.engagement_folders where engagement_id = current_setting('test.eng5')::uuid and storage_path like current_setting('test.eng5_oldroot') || '%')
+  and (select count(*) > 0 from public.engagement_folders where engagement_id = current_setting('test.eng5')::uuid
+       and storage_path like (select storage_root from public.engagements where id = current_setting('test.eng5')::uuid) || '%'),
+  'engagement_folders storage paths are rewritten to the new root');
+select pg_temp.assert((select storage_path = current_setting('test.eng5_oldfile') from public.request_item_files
+  where engagement_id = current_setting('test.eng5')::uuid and version_no = 1),
+  'the stored object path is UNCHANGED in SQL (the app moves the bytes, then updates it)');
 select pg_temp.expect_error($$select public.change_engagement_client(current_setting('test.eng5')::uuid, '00000000-0000-0000-0000-000000000000')$$,
   'Unknown or inactive client', 'cannot switch to a non-existent client');
 select pg_temp.as_super();
 select pg_temp.assert((select count(*) >= 1 from public.audit_log where action = 'engagement_client_changed' and engagement_id = current_setting('test.eng5')::uuid),
   'the client change is audit-logged');
+
+-- No-files case: a client change on an engagement with no stored objects leaves
+-- storage_move_pending = false.
+select pg_temp.act_as('lead@kp.test');
+select set_config('test.eng6', public.create_engagement(
+  '11111111-1111-1111-1111-111111111111',
+  (select id from public.engagement_types where code = 'SA'),
+  'No files to move FY2026', null, '2026-12-31',
+  (select id from public.profiles where email = 'lead@kp.test'),
+  array(select id from public.master_checklist_items where code = 'GEN-01'))::text, false);
+select public.change_engagement_client(current_setting('test.eng6')::uuid, '22222222-2222-2222-2222-222222222222');
+select pg_temp.assert((select not storage_move_pending from public.engagements where id = current_setting('test.eng6')::uuid),
+  'no stored objects -> storage_move_pending stays false');
 
 -- (1) Reassigning the team lead demotes the OLD lead to a plain MEMBER (not manager).
 select pg_temp.act_as('manager@kp.test');
@@ -1428,3 +1473,91 @@ select pg_temp.assert((select count(*) = 0 from public.reminder_digests_due(curr
 select pg_temp.assert((select reminder_time = '14:00' from public.reminder_digests_due('2026-10-26 14:00:00+00')
   where engagement_id = current_setting('test.eng2')::uuid and audience = 'client' limit 1),
   'the 14:00 reminder slot still fires later the same day');
+
+-- =============================================================================
+-- 0013: Personal calendar subscription feed.
+-- =============================================================================
+
+-- Seed calendar data on the main engagement (test.eng, Adebayo Foods SA-2026-0001).
+select pg_temp.as_super();
+update public.engagements
+  set planned_start = '2026-02-01', documents_due = '2026-03-15', report_due = '2026-04-30'
+  where id = current_setting('test.eng')::uuid;
+
+-- A team-only event (hidden from clients) and a client-visible event.
+insert into public.engagement_events (engagement_id, title, kind, starts_on, visible_to_client)
+values
+  (current_setting('test.eng')::uuid, 'Internal planning (team)', 'meeting', '2026-02-10', false),
+  (current_setting('test.eng')::uuid, 'Kickoff call',             'meeting', '2026-02-12', true);
+
+-- Make sure the lead is on the team and give GEN-01 a due date assigned to them.
+insert into public.engagement_team (engagement_id, user_id, team_role)
+select current_setting('test.eng')::uuid, (select id from public.profiles where email = 'lead@kp.test'), 'lead'
+on conflict (engagement_id, user_id) do nothing;
+update public.request_items set due_date = '2026-03-01', status = 'requested'
+  where id = current_setting('test.item')::uuid;
+insert into public.request_item_assignees (request_item_id, user_id)
+select current_setting('test.item')::uuid, (select id from public.profiles where email = 'lead@kp.test')
+on conflict (request_item_id, user_id) do nothing;
+
+-- Make sure the client (cfo) has live access to the engagement.
+insert into public.engagement_client_access (engagement_id, contact_id)
+select current_setting('test.eng')::uuid, id from public.client_contacts where email = 'cfo@client.test'
+on conflict (engagement_id, contact_id) do update set revoked_at = null;
+
+-- Token lifecycle: non-null, idempotent, resettable.
+select pg_temp.act_as('lead@kp.test');
+select set_config('test.cal_lead', public.my_calendar_feed_token(), false);
+select pg_temp.assert(current_setting('test.cal_lead') is not null and length(current_setting('test.cal_lead')) > 10,
+  'my_calendar_feed_token() returns a non-null token');
+select pg_temp.assert(public.my_calendar_feed_token() = current_setting('test.cal_lead'),
+  'my_calendar_feed_token() is idempotent on a second call');
+select set_config('test.cal_lead2', public.reset_my_calendar_feed_token(), false);
+select pg_temp.assert(current_setting('test.cal_lead2') <> current_setting('test.cal_lead'),
+  'reset_my_calendar_feed_token() issues a new, different token');
+
+-- The token column is unique.
+select pg_temp.as_super();
+select pg_temp.expect_error(
+  format($$update public.profiles set calendar_feed_token = %L where email = 'member@kp.test'$$, current_setting('test.cal_lead2')),
+  'duplicate', 'profiles.calendar_feed_token is unique across profiles');
+
+-- Staff (team) feed: has a milestone or assigned item, and the engagement they're on.
+select pg_temp.assert((select count(*) >= 1 from public.calendar_feed(current_setting('test.cal_lead2'))
+    where kind = 'milestone' or uid like 'item-%'),
+  'calendar_feed for a staff member returns at least one milestone or assigned-item row');
+select pg_temp.assert((select bool_or(summary like '[' || (select code from public.engagements where id = current_setting('test.eng')::uuid) || ']%')
+    from public.calendar_feed(current_setting('test.cal_lead2'))),
+  'calendar_feed includes an engagement the staff member is on');
+select pg_temp.assert((select count(*) = 1 from public.calendar_feed(current_setting('test.cal_lead2'))
+    where uid = 'eng-' || current_setting('test.eng') || '-planned@kp-bridge'),
+  'calendar_feed gives a firm-side team member the planned_start milestone');
+select pg_temp.assert((select count(*) >= 1 from public.calendar_feed(current_setting('test.cal_lead2'))
+    where summary like '%Internal planning (team)%'),
+  'calendar_feed gives a team member the team-only (visible_to_client=false) event');
+
+-- Unknown token -> zero rows, no leak.
+select pg_temp.assert((select count(*) = 0 from public.calendar_feed('not-a-real-token-abcdefg')),
+  'an unknown calendar token yields zero rows');
+select pg_temp.assert((select count(*) = 0 from public.calendar_feed(null)),
+  'a null calendar token yields zero rows');
+
+-- Client feed: no hidden event, no planned_start, but has documents_due + report_due.
+select pg_temp.act_as('cfo@client.test');
+select set_config('test.cal_cfo', public.my_calendar_feed_token(), false);
+select pg_temp.as_super();
+select pg_temp.assert((select count(*) = 0 from public.calendar_feed(current_setting('test.cal_cfo'))
+    where summary like '%Internal planning (team)%'),
+  'a client feed excludes an event with visible_to_client=false');
+select pg_temp.assert((select count(*) = 0 from public.calendar_feed(current_setting('test.cal_cfo'))
+    where uid = 'eng-' || current_setting('test.eng') || '-planned@kp-bridge'),
+  'a client feed excludes planned_start milestones (firm-side only)');
+select pg_temp.assert((select count(*) = 1 from public.calendar_feed(current_setting('test.cal_cfo'))
+    where uid = 'eng-' || current_setting('test.eng') || '-docsdue@kp-bridge'),
+  'a client feed includes the documents_due milestone for an accessible engagement');
+select pg_temp.assert((select count(*) = 1 from public.calendar_feed(current_setting('test.cal_cfo'))
+    where uid = 'eng-' || current_setting('test.eng') || '-reportdue@kp-bridge'),
+  'a client feed includes the report_due milestone for an accessible engagement');
+select pg_temp.assert((select count(*) >= 1 from public.calendar_feed(current_setting('test.cal_cfo'))
+    where summary like '%Kickoff call%'),
+  'a client feed includes a client-visible event');

@@ -12,14 +12,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { SampleInput } from "@/components/items/sample-input";
 import { AssigneePicker, selectionFrom, type AssigneeSelection, type PersonWithRole } from "@/components/items/assignees";
-import { FILE_CLASS, FILE_CLASS_ORDER } from "@/lib/checklist-constants";
 import { MAX_SAMPLE_COLUMNS, MAX_SAMPLE_LINES, PRIORITY, PRIORITY_ORDER } from "@/lib/constants";
 import { buildPreview } from "@/lib/sample-parse";
 import { createClient } from "@/lib/supabase/client";
-import type { FileClass, Folder, ItemAssignee, ItemPriority, Person, RequestItem } from "@/lib/types";
+import type { Folder, ItemAssignee, ItemPriority, Person, RequestItem } from "@/lib/types";
 import { friendlyError } from "@/lib/utils";
 
-const NONE = "__none";
 
 export function ItemFormDialog({
   open,
@@ -60,7 +58,6 @@ export function ItemFormDialog({
   const [priority, setPriority] = useState<ItemPriority>("normal");
   const [assign, setAssign] = useState<AssigneeSelection>({ firm: [], client: [] });
   const [locked, setLocked] = useState(false);
-  const [fileClass, setFileClass] = useState<string>(NONE);
   const [critical, setCritical] = useState(false);
   const [busy, setBusy] = useState(false);
   // Optional sample schedule (new requests only)
@@ -79,7 +76,6 @@ export function ItemFormDialog({
     setPriority(item?.priority ?? "normal");
     setAssign(item ? selectionFrom(assignees) : { firm: [], client: [] });
     setLocked(item?.is_locked ?? false);
-    setFileClass(item?.file_class ?? NONE);
     setCritical(item?.is_critical ?? false);
     setSamplesOpen(false);
     setSampleText("");
@@ -106,7 +102,6 @@ export function ItemFormDialog({
     if (withSamples && samplePreview.body.length === 0) return toast.error("The sample schedule needs at least one line under the headings.");
     if (withSamples && samplePreview.body.length > MAX_SAMPLE_LINES) return toast.error(`A sample schedule takes at most ${MAX_SAMPLE_LINES.toLocaleString()} lines at a time.`);
     setBusy(true);
-    const fc: FileClass | null = fileClass === NONE ? null : (fileClass as FileClass);
     let error;
     let newId: string | null = null;
     if (item) {
@@ -119,7 +114,6 @@ export function ItemFormDialog({
           due_date: due || null,
           priority,
           is_critical: critical,
-          file_class: fc,
         })
         .eq("id", item.id));
       if (!error) {
@@ -151,7 +145,6 @@ export function ItemFormDialog({
         p_client_assignee_ids: assign.client,
       }));
       newId = typeof data === "string" ? data : null;
-      if (!error && newId && fc) ({ error } = await supabase.from("request_items").update({ file_class: fc }).eq("id", newId));
     }
     if (error) {
       setBusy(false);
@@ -237,16 +230,6 @@ export function ItemFormDialog({
                 <SelectTrigger id="it-priority"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PRIORITY_ORDER.map((p) => <SelectItem key={p} value={p}>{PRIORITY[p].label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="it-file-class">File</Label>
-              <Select value={fileClass} onValueChange={setFileClass}>
-                <SelectTrigger id="it-file-class"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Not set</SelectItem>
-                  {FILE_CLASS_ORDER.map((c) => <SelectItem key={c} value={c}>{FILE_CLASS[c].label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

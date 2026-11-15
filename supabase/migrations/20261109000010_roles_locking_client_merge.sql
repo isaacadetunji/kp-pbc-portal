@@ -55,18 +55,23 @@ returns int language sql immutable as $$
 $$;
 
 -- One partner, one manager, one lead per engagement (members unlimited).
--- Repair any pre-existing duplicates before the unique indexes: keep the
--- lowest user_id for each single-holder role, demote the rest to 'member'.
+-- Repair any pre-existing duplicates before the unique indexes: keep one holder
+-- per single-holder role (the lowest user_id) and demote the rest to 'member'.
+-- Only actual duplicates are touched. (array_agg is used because there is no
+-- min() aggregate for uuid.)
 do $$
 declare r record;
 begin
-  for r in select distinct engagement_id, team_role from public.engagement_team
-           where team_role in ('partner', 'manager')
+  for r in
+    select engagement_id, team_role, (array_agg(user_id order by user_id))[1] as keep
+    from public.engagement_team
+    where team_role in ('partner', 'manager')
+    group by engagement_id, team_role
+    having count(*) > 1
   loop
     update public.engagement_team t set team_role = 'member'
     where t.engagement_id = r.engagement_id and t.team_role = r.team_role
-      and t.user_id <> (select min(x.user_id) from public.engagement_team x
-                        where x.engagement_id = r.engagement_id and x.team_role = r.team_role);
+      and t.user_id <> r.keep;
   end loop;
 end $$;
 

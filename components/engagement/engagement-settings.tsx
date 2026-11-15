@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Building2 } from "lucide-react";
+import { Building2, FolderSync, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { NotificationSettingsFields } from "@/components/notification-settings-fields";
 import { saveEngagementNotificationSettings } from "@/lib/actions/notification-settings";
+import { changeEngagementClient, migrateEngagementStorage } from "@/lib/actions/engagements";
 import { normaliseNotificationSettings } from "@/lib/checklist-constants";
 import { createClient } from "@/lib/supabase/client";
 import type { Client, Engagement, NotificationSettings } from "@/lib/types";
@@ -66,22 +67,62 @@ export function EngagementSettings({
 
   const [clientId, setClientId] = useState(engagement.client_id);
   const currentClientName = clients.find((c) => c.id === clientId)?.name ?? client?.name ?? "—";
+  const [moving, setMoving] = useState(false);
+
+  /** Relocate stored files in resumable batches until the move is complete. */
+  async function runMoveLoop(): Promise<boolean> {
+    setMoving(true);
+    const id = toast.loading("Moving files to the new client's folder…");
+    try {
+      for (let guard = 0; guard < 10000; guard++) {
+        const res = await migrateEngagementStorage(engagement.id);
+        if (!res.ok) {
+          toast.error(res.error, { id });
+          return false;
+        }
+        if (res.data.done) {
+          toast.success("All files moved to the new client's folder", { id });
+          router.refresh();
+          return true;
+        }
+        toast.loading(`Moving files… (${res.data.remaining} left)`, { id });
+      }
+      toast.error("The file move did not finish; use Resume to continue.", { id });
+      return false;
+    } finally {
+      setMoving(false);
+    }
+  }
 
   async function changeClient(newId: string) {
     if (!newId || newId === engagement.client_id) return;
     const target = clients.find((c) => c.id === newId);
-    if (!confirm(`Re-map this engagement to ${target?.name ?? "this client"}? Existing files keep their folders; new uploads use the new client's folder. This is recorded in the audit trail.`)) {
+    if (!confirm(`Move this engagement and all its files to ${target?.name ?? "this client"}? The files are relocated into the new client's folder automatically. This is recorded in the audit trail.`)) {
       setClientId(engagement.client_id);
       return;
     }
-    const { error } = await createClient().rpc("change_engagement_client", { p_engagement_id: engagement.id, p_new_client_id: newId });
-    if (error) {
+    const res = await changeEngagementClient(engagement.id, newId);
+    if (!res.ok) {
       setClientId(engagement.client_id);
-      return toast.error(friendlyError(error));
+      return toast.error(res.error);
     }
-    toast.success(`Client changed to ${target?.name ?? "the selected client"}`);
-    router.refresh();
+    if (res.data.pending) {
+      await runMoveLoop();
+    } else {
+      toast.success(`Client changed to ${target?.name ?? "the selected client"}`);
+      router.refresh();
+    }
   }
+
+  // Resume an interrupted move automatically when the page loads with the flag set.
+  const resumedRef = useRef(false);
+  useEffect(() => {
+    if (engagement.storage_move_pending && !resumedRef.current) {
+      resumedRef.current = true;
+      void runMoveLoop();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engagement.storage_move_pending]);
 
   return (
     <div className="space-y-6">
@@ -93,9 +134,9 @@ export function EngagementSettings({
       <CardContent className="space-y-2">
         <div className="rounded-lg border p-3">
           <div className="flex items-center gap-2 text-sm font-medium"><Building2 className="size-4 text-muted-foreground" /> Client / entity</div>
-          <p className="mt-0.5 text-xs text-muted-foreground">The client this engagement is mapped to. Switching it re-points reporting and future uploads; existing files keep their paths. Any team member may change it; the change is audit-logged.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">The client this engagement is mapped to. Switching it re-points reporting and moves all stored files into the new client&apos;s folder automatically. Any team member may change it; the change is audit-logged.</p>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Select value={clientId} onValueChange={(v) => { setClientId(v); changeClient(v); }} disabled={!isTeam}>
+            <Select value={clientId} onValueChange={(v) => { setClientId(v); changeClient(v); }} disabled={!isTeam || moving}>
               <SelectTrigger className="flex-1" aria-label="Mapped client"><SelectValue placeholder={currentClientName} /></SelectTrigger>
               <SelectContent>
                 {clients.map((c) => (
@@ -104,6 +145,15 @@ export function EngagementSettings({
               </SelectContent>
             </Select>
           </div>
+          {engagement.storage_move_pending || moving ? (
+            <div className="mt-2 flex items-center gap-2 rounded-md border border-review/25 bg-review-soft/60 px-3 py-2 text-xs text-review">
+              {moving ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <FolderSync className="size-3.5 shrink-0" />}
+              <span className="flex-1">Finishing moving files to the new client&apos;s folder…</span>
+              {!moving ? (
+                <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => runMoveLoop()}>Resume</Button>
+              ) : null}
+            </div>
+          ) : null}
           {!isTeam ? <p className="mt-1 text-xs text-muted-foreground">Only the engagement team can change the client.</p> : null}
         </div>
       </CardContent>
@@ -145,7 +195,7 @@ export function EngagementSettings({
             <label className="flex items-start justify-between gap-4 rounded-lg border p-3">
               <span>
                 <span className="block text-sm font-medium">Only the partner, manager or team lead can accept items</span>
-                <span className="block text-xs text-muted-foreground">When on, a plain team member can review and query but only the partner, the manager or the team lead can accept items or mark them N/A. When off, any team member can accept.</span>
+                <span className="block text-xs text-muted-foreground">When on, a team member can review and query but only the partner, the manager or the team lead can accept items or mark them N/A. When off, any team member can accept.</span>
               </span>
               <Switch checked={leadOnly} onCheckedChange={setLeadOnly} aria-label="Only the partner, manager or team lead can accept items" />
             </label>

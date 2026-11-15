@@ -128,23 +128,23 @@ export function TeamAccess({
     return true;
   }
   // Single-holder controls (Partner / Manager / Team lead). Reassigning drops the
-  // previous holder to a plain member (never auto-promoted).
+  // previous holder to a member (never auto-promoted).
   async function changeHolder(role: TeamRole, userId: string, prev?: TeamMember) {
     if (!userId) return;
-    const note = prev ? ` ${prev.full_name} becomes a plain team member.` : "";
+    const note = prev ? ` ${prev.full_name} becomes a team member.` : "";
     if (!confirm(`Make ${nameOf(userId)} the ${TEAM_ROLE[role].toLowerCase()}?${note}`)) return;
     if (await setRole(userId, role)) toast.success(`${nameOf(userId)} is now the ${TEAM_ROLE[role].toLowerCase()}`);
   }
   async function clearHolder(role: TeamRole, holder: TeamMember) {
-    if (!confirm(`Remove ${holder.full_name} as ${TEAM_ROLE[role].toLowerCase()}? They stay on the team as a plain member.`)) return;
+    if (!confirm(`Remove ${holder.full_name} as ${TEAM_ROLE[role].toLowerCase()}? They stay on the team as a member.`)) return;
     const { error } = await supabase.rpc("set_engagement_role", { p_engagement_id: engagementId, p_user_id: null, p_role: role });
     if (error) return toast.error(friendlyError(error));
-    toast.success(`${holder.full_name} is now a plain team member`);
+    toast.success(`${holder.full_name} is now a team member`);
     router.refresh();
   }
   async function changeLead(newLead: string) {
     if (!newLead) return;
-    if (!confirm(`Make ${nameOf(newLead)} the team lead?${lead ? ` ${lead.full_name} becomes a plain team member.` : ""}`)) {
+    if (!confirm(`Make ${nameOf(newLead)} the team lead?${lead ? ` ${lead.full_name} becomes a team member.` : ""}`)) {
       setLeadPick("");
       return;
     }
@@ -257,7 +257,7 @@ export function TeamAccess({
           {manage ? (
             <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
               <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Single-holder roles</div>
-              <p className="text-xs text-muted-foreground">One engagement partner, one manager and one team lead. Reassigning any of them drops the previous holder to a plain team member (never auto-promoted). Adding someone not on the team yet puts them on it.</p>
+              <p className="text-xs text-muted-foreground">One engagement partner, one manager and one team lead. Reassigning any of them drops the previous holder to a team member (never auto-promoted). Adding someone not on the team yet puts them on it.</p>
               <HolderRow
                 roleLabel="Engagement partner" icon={<Crown className="size-4 text-muted-foreground" />}
                 holder={partner} staff={staff} onTeam={onTeam} idPrefix="partner-pick"

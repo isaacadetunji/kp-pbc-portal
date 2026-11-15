@@ -19,7 +19,6 @@ import { CommentThread } from "@/components/items/comment-thread";
 import { FileUploader } from "@/components/items/file-uploader";
 import { SampleSchedulePanel } from "@/components/items/sample-schedule";
 import { AssigneeAvatars, AssigneePicker, selectionFrom, type AssigneeSelection, type PersonWithRole } from "@/components/items/assignees";
-import { FILE_CLASS } from "@/lib/checklist-constants";
 import { removeDraftFile } from "@/lib/actions/uploads";
 import { createClient } from "@/lib/supabase/client";
 import { fmtDate, fmtDateTime, isOverdue } from "@/lib/dates";
@@ -380,7 +379,6 @@ export function ItemDetailSheet({
             <ItemStatusBadge status={it.status} audience={audience} />
             {it.is_critical ? <CriticalBadge waived={it.is_waived} audience={audience} /> : null}
             {audience === "team" && !(it.is_critical && it.priority === "important") ? <PriorityBadge priority={it.priority} /> : null}
-            {it.file_class ? <Badge variant="outline">{FILE_CLASS[it.file_class].label}</Badge> : null}
             {it.is_locked ? <Badge variant="steel" title={audience === "team" ? "Locked — visible to assignees and seniors" : "Locked — visible only to the people assigned"}><Lock /> Locked</Badge> : null}
             {overdue ? <Badge variant="danger">Overdue</Badge> : null}
           </div>

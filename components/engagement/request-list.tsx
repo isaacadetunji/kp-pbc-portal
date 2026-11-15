@@ -22,10 +22,9 @@ import { ItemDetailSheet, lockRights, type ItemPerms } from "@/components/items/
 import { TEAM_RANK } from "@/lib/constants";
 import { ItemFormDialog } from "@/components/items/item-form-dialog";
 import { AssigneeAvatars, LockBadge, selectionFrom, type PersonWithRole } from "@/components/items/assignees";
-import { FILE_CLASS } from "@/lib/checklist-constants";
 import { createClient } from "@/lib/supabase/client";
 import { ITEM_STATUS, ITEM_STATUS_ORDER, PRIORITY, PRIORITY_ORDER } from "@/lib/constants";
-import { fmtDate, fmtRequested, isOverdue } from "@/lib/dates";
+import { daysOverdue, fmtDate, fmtRequested, isOverdue } from "@/lib/dates";
 import type { EngagementStatus, Folder, ItemAssignee, ItemStatus, Person, RequestItem } from "@/lib/types";
 import { cn, friendlyError } from "@/lib/utils";
 
@@ -520,8 +519,8 @@ export function RequestList({
                   <ul className="divide-y">
                     <li aria-hidden className="hidden items-center gap-3 bg-card px-3 py-1.5 md:flex">
                       <span className="w-4 shrink-0" />
-                      <span className="eyebrow grid flex-1 gap-3 text-[10px] text-subtle-foreground md:grid-cols-[5.5rem_minmax(0,1fr)_8rem_6.5rem_7.5rem_4rem]">
-                        <span>Code</span><span>Request</span><span>Status</span><span>Assigned</span><span>Due</span><span>Activity</span>
+                      <span className="eyebrow grid flex-1 gap-3 text-[10px] text-subtle-foreground md:grid-cols-[5.5rem_minmax(0,1fr)_7.5rem_6rem_10.5rem_3.5rem]">
+                        <span>Code</span><span>Request</span><span>Status</span><span>Assigned</span><span>Due date</span><span>Activity</span>
                       </span>
                     </li>
                     {rows.map((i) => {
@@ -530,7 +529,7 @@ export function RequestList({
                       return (
                         <li key={i.id} className={cn("flex items-start gap-3 px-3 py-3 transition-colors hover:bg-accent/30 md:items-center", selected.has(i.id) && "bg-accent/60 hover:bg-accent/60")}>
                           <Checkbox className="mt-1 md:mt-0" checked={selected.has(i.id)} onCheckedChange={() => toggle(i.id)} aria-label={`Select ${i.code}`} />
-                          <button className="grid min-w-0 flex-1 gap-1 text-left md:grid-cols-[5.5rem_minmax(0,1fr)_8rem_6.5rem_7.5rem_4rem] md:items-center md:gap-3" onClick={() => setItemParam(i.id)}>
+                          <button className="grid min-w-0 flex-1 gap-1 text-left md:grid-cols-[5.5rem_minmax(0,1fr)_7.5rem_6rem_10.5rem_3.5rem] md:items-center md:gap-3" onClick={() => setItemParam(i.id)}>
                             <span className="font-mono text-[11px] font-medium text-muted-foreground">{i.code}</span>
                             <span className="min-w-0">
                               <span className="flex min-w-0 items-center gap-1.5">
@@ -547,15 +546,10 @@ export function RequestList({
                                   Samples {sampleProgress[i.id]!.received}/{sampleProgress[i.id]!.total} received
                                 </Badge>
                               ) : null}
-                              {i.is_critical || i.priority !== "normal" || i.file_class ? (
+                              {i.is_critical || i.priority !== "normal" ? (
                                 <span className="mt-1 hidden flex-wrap gap-1 md:flex">
                                   {i.is_critical ? <CriticalBadge waived={i.is_waived} /> : null}
                                   {!(i.is_critical && i.priority === "important") ? <PriorityBadge priority={i.priority} /> : null}
-                                  {i.file_class ? (
-                                    <Badge variant="outline" title={FILE_CLASS[i.file_class].description}>
-                                      {FILE_CLASS[i.file_class].short}
-                                    </Badge>
-                                  ) : null}
                                 </span>
                               ) : null}
                             </span>
@@ -564,9 +558,17 @@ export function RequestList({
                               <AssigneeAvatars assignees={rowAssignees} people={people} />
                             </span>
                             <span className="flex flex-col gap-0.5 text-xs tabular">
-                              <span className={cn(overdue ? "font-semibold text-danger" : "text-muted-foreground")}>
-                                {i.due_date ? `${overdue ? "Overdue · Due " : "Due "}${fmtDate(i.due_date, "d MMM yy")}` : "No due date"}
-                              </span>
+                              {i.due_date ? (
+                                <span>
+                                  <span className="text-muted-foreground">Due date </span>
+                                  <span className="text-foreground">{fmtDate(i.due_date, "d MMM yyyy")}</span>
+                                  {overdue ? (
+                                    <span className="whitespace-nowrap text-destructive"> ({daysOverdue(i.due_date)} day{daysOverdue(i.due_date) === 1 ? "" : "s"} overdue)</span>
+                                  ) : null}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">No due date</span>
+                              )}
                               {fmtRequested(i) ? <span className="text-subtle-foreground">{fmtRequested(i)}</span> : null}
                             </span>
                             <span className="hidden items-center gap-3 text-xs text-muted-foreground md:flex">
