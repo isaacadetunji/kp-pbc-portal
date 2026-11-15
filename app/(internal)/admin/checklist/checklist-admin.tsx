@@ -14,22 +14,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { createCategory, createFolder, importChecklist, type ImportReport } from "@/lib/actions/checklist";
-import { FILE_CLASS, FILE_CLASS_ORDER, PRIORITY_LABEL, PRIORITY_VALUES, type PriorityValue } from "@/lib/checklist-constants";
+import { PRIORITY_LABEL, PRIORITY_VALUES, type PriorityValue } from "@/lib/checklist-constants";
 import { createClient } from "@/lib/supabase/client";
-import type { EngagementType, FileClass, MasterCategory, MasterFolder, MasterItemWithClass } from "@/lib/types";
+import type { EngagementType, MasterCategory, MasterFolder, MasterItemWithClass } from "@/lib/types";
 import { friendlyError } from "@/lib/utils";
 import { TaxonomyManager } from "./taxonomy-manager";
 
 const ALL = "__all";
-const NONE = "__none";
 const NEW = "__new";
 
 type Draft = {
   id?: string; code: string; category_id: string; title: string; description: string; default_folder: string;
-  file_class: FileClass | typeof NONE; is_critical: boolean; default_priority: PriorityValue; sort_order: string;
+  is_critical: boolean; default_priority: PriorityValue; sort_order: string;
   is_active: boolean; types: Set<string>;
 };
 
@@ -47,7 +46,6 @@ export function ChecklistAdmin({
   const [q, setQ] = useState("");
   const [cat, setCat] = useState(ALL);
   const [typeFilter, setTypeFilter] = useState(ALL);
-  const [classFilter, setClassFilter] = useState(ALL);
   const [showInactive, setShowInactive] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
@@ -87,12 +85,41 @@ export function ChecklistAdmin({
         .filter((i) => showInactive || i.is_active)
         .filter((i) => cat === ALL || i.category_id === cat)
         .filter((i) => typeFilter === ALL || (i.master_item_engagement_types ?? []).some((x) => x.engagement_type_id === typeFilter))
-        .filter((i) => classFilter === ALL || (classFilter === NONE ? !i.file_class : i.file_class === classFilter))
         .filter((i) => !q || `${i.code} ${i.title} ${i.guidance ?? ""}`.toLowerCase().includes(q.toLowerCase()))
         .sort((a, b) => (catById.get(a.category_id)?.sort_order ?? 0) - (catById.get(b.category_id)?.sort_order ?? 0) || a.sort_order - b.sort_order),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, q, cat, typeFilter, classFilter, showInactive, allCats],
+    [items, q, cat, typeFilter, showInactive, allCats],
   );
+
+  const folderSort = (name: string) => allFolders.find((f) => f.name.toLowerCase() === name.toLowerCase())?.sort_order ?? 9999;
+
+  // Grouped view: Category -> Folder -> items. Folders ordered by the managed
+  // folder sort; items by their sort within the folder.
+  const grouped = useMemo(() => {
+    const byCat = new Map<string, MasterItemWithClass[]>();
+    for (const i of rows) {
+      const arr = byCat.get(i.category_id) ?? [];
+      arr.push(i);
+      byCat.set(i.category_id, arr);
+    }
+    return allCats
+      .filter((c) => byCat.has(c.id))
+      .map((c) => {
+        const its = byCat.get(c.id)!;
+        const folders = new Map<string, MasterItemWithClass[]>();
+        for (const i of its) {
+          const key = i.default_folder;
+          const arr = folders.get(key) ?? [];
+          arr.push(i);
+          folders.set(key, arr);
+        }
+        const folderGroups = [...folders.entries()]
+          .sort((a, b) => folderSort(a[0]) - folderSort(b[0]) || a[0].localeCompare(b[0]))
+          .map(([name, list]) => ({ name, items: list.sort((a, b) => a.sort_order - b.sort_order) }));
+        return { category: c, folderGroups };
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, allCats, allFolders]);
 
   function edit(i?: MasterItemWithClass) {
     const activeFolders = allFolders.filter((f) => f.is_active);
@@ -100,12 +127,12 @@ export function ChecklistAdmin({
       i
         ? {
             id: i.id, code: i.code, category_id: i.category_id, title: i.title, description: i.guidance ?? "", default_folder: i.default_folder,
-            file_class: i.file_class ?? NONE, is_critical: i.is_critical, default_priority: priorityOf(i.default_priority),
+            is_critical: i.is_critical, default_priority: priorityOf(i.default_priority),
             sort_order: String(i.sort_order), is_active: i.is_active, types: new Set((i.master_item_engagement_types ?? []).map((x) => x.engagement_type_id)),
           }
         : {
             code: "", category_id: cat !== ALL ? cat : allCats.find((c) => c.is_active)?.id ?? "", title: "", description: "",
-            default_folder: activeFolders[0]?.name ?? "", file_class: "current",
+            default_folder: activeFolders[0]?.name ?? "",
             is_critical: false, default_priority: "normal", sort_order: "100", is_active: true, types: new Set(types.map((t) => t.id)),
           },
     );
@@ -123,7 +150,6 @@ export function ChecklistAdmin({
       title: draft.title.trim(),
       guidance: draft.description.trim() || null,
       default_folder: draft.default_folder.trim(),
-      file_class: draft.file_class === NONE ? null : draft.file_class,
       is_critical: draft.is_critical,
       default_priority: draft.default_priority,
       sort_order: Number(draft.sort_order) || 0,
@@ -160,7 +186,7 @@ export function ChecklistAdmin({
       setDraft({ ...draft, category_id: res.data.id });
       toast.success(`Category “${res.data.name}” added (code ${res.data.code})`);
     } else {
-      const res = await createFolder(newName);
+      const res = await createFolder(newName, draft.category_id || null);
       setBusy(false);
       if (!res.ok) return toast.error(res.error);
       setExtraFolders((x) => [...x, res.data]);
@@ -186,14 +212,19 @@ export function ChecklistAdmin({
 
   // Options for the editor: active ones, plus the item's current value if inactive
   const catOptions = draft ? allCats.filter((c) => c.is_active || c.id === draft.category_id) : [];
-  const folderOptions = draft
+  // Folders selectable in the editor: active ones (plus the item's current value if
+  // it is inactive/legacy). Split into "in this category" and "other folders" so the
+  // chosen category's folders are encouraged, without hard-blocking a custom one.
+  const selectableFolders = draft
     ? [
         ...allFolders.filter((f) => f.is_active || f.name.toLowerCase() === draft.default_folder.toLowerCase()),
         ...(draft.default_folder && !allFolders.some((f) => f.name.toLowerCase() === draft.default_folder.toLowerCase())
-          ? [{ id: "legacy", name: draft.default_folder, sort_order: 0, is_active: true }]
+          ? [{ id: "legacy", name: draft.default_folder, sort_order: 0, is_active: true, category_id: null as string | null }]
           : []),
       ]
     : [];
+  const inCategoryFolders = draft ? selectableFolders.filter((f) => f.category_id === draft.category_id) : [];
+  const otherFolders = draft ? selectableFolders.filter((f) => f.category_id !== draft.category_id) : [];
 
   return (
     <div className="space-y-4">
@@ -217,14 +248,6 @@ export function ChecklistAdmin({
               {types.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Select value={classFilter} onValueChange={setClassFilter}>
-            <SelectTrigger className="w-44" aria-label="Filter by file class"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Permanent &amp; current</SelectItem>
-              {FILE_CLASS_ORDER.map((c) => <SelectItem key={c} value={c}>{FILE_CLASS[c].label}</SelectItem>)}
-              <SelectItem value={NONE}>Not classified</SelectItem>
-            </SelectContent>
-          </Select>
           <label className="flex items-center gap-2 text-sm"><Switch checked={showInactive} onCheckedChange={setShowInactive} /> Inactive</label>
           <Button variant="outline" onClick={() => setTaxonomyOpen(true)}><FolderTree /> Categories &amp; folders</Button>
           <DropdownMenu>
@@ -239,55 +262,64 @@ export function ChecklistAdmin({
           <Button onClick={() => edit()}><Plus /> New item</Button>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{rows.length} item(s). Tip: export to Excel, edit in bulk, and import. Rows are matched by code; nothing is deleted by import.</p>
-      <Card className="overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Code</TableHead>
-              <TableHead>Item</TableHead>
-              <TableHead>Category / folder</TableHead>
-              <TableHead>File</TableHead>
-              <TableHead>Priority</TableHead>
-              <TableHead>Types</TableHead>
-              <TableHead>Rev</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((i) => (
-              <TableRow key={i.id} className={i.is_active ? "" : "opacity-50"}>
-                <TableCell className="font-mono text-xs">{i.code}</TableCell>
-                <TableCell className="max-w-md">
-                  <div className="flex items-center gap-2 font-medium">
-                    {i.title}
-                    {i.is_critical ? <Badge variant="danger"><ShieldAlert /> Critical</Badge> : null}
-                    {!i.is_active ? <Badge variant="muted">Inactive</Badge> : null}
+      <p className="text-xs text-muted-foreground">{rows.length} item(s) across {grouped.length} categor{grouped.length === 1 ? "y" : "ies"}. Grouped by category, then folder. Tip: export to Excel, edit in bulk, and import. Rows are matched by code; nothing is deleted by import.</p>
+      <div className="space-y-4">
+        {grouped.map(({ category, folderGroups }) => {
+          const count = folderGroups.reduce((n, fg) => n + fg.items.length, 0);
+          return (
+            <Card key={category.id} className="overflow-hidden">
+              <div className="flex items-center justify-between gap-3 border-b bg-muted/50 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] text-muted-foreground">{category.code}</span>
+                    <span className="font-display text-sm font-semibold text-foreground">{category.name}</span>
+                    {!category.is_active ? <Badge variant="muted">Inactive</Badge> : null}
                   </div>
-                  {i.guidance ? <div className="line-clamp-1 text-xs text-muted-foreground">{i.guidance}</div> : null}
-                </TableCell>
-                <TableCell className="text-xs">{catById.get(i.category_id)?.name}<br /><span className="text-muted-foreground">{i.default_folder}</span></TableCell>
-                <TableCell>
-                  {i.file_class ? (
-                    <Badge variant={i.file_class === "permanent" ? "info" : "outline"} title={FILE_CLASS[i.file_class].description}>{FILE_CLASS[i.file_class].short}</Badge>
-                  ) : <span className="text-xs text-muted-foreground">—</span>}
-                </TableCell>
-                <TableCell className="text-xs">{PRIORITY_LABEL[priorityOf(i.default_priority)]}</TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    {(i.master_item_engagement_types ?? []).map((x) => <Badge key={x.engagement_type_id} variant="secondary">{typeById.get(x.engagement_type_id)?.code}</Badge>)}
+                  {category.description ? <p className="mt-0.5 text-xs text-muted-foreground">{category.description}</p> : null}
+                </div>
+                <span className="shrink-0 rounded-full border bg-card px-2 font-sans text-xs leading-5 font-medium text-muted-foreground tabular">{count} item{count === 1 ? "" : "s"}</span>
+              </div>
+              {folderGroups.map((fg) => (
+                <div key={fg.name} className="border-b last:border-b-0">
+                  <div className="flex items-center gap-2 bg-card px-4 py-1.5">
+                    <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 text-xs font-medium text-foreground">{fg.name}</span>
+                    <span className="text-[11px] text-muted-foreground tabular">{fg.items.length}</span>
                   </div>
-                </TableCell>
-                <TableCell className="text-xs tabular">{i.revision}</TableCell>
-                <TableCell><Button size="icon-sm" variant="ghost" onClick={() => edit(i)} aria-label={`Edit ${i.code}`}><Pencil /></Button></TableCell>
-              </TableRow>
-            ))}
-            {rows.length === 0 ? (
-              <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No items match.</TableCell></TableRow>
-            ) : null}
-          </TableBody>
-        </Table>
-      </Card>
+                  <Table>
+                    <TableBody>
+                      {fg.items.map((i) => (
+                        <TableRow key={i.id} className={i.is_active ? "" : "opacity-50"}>
+                          <TableCell className="w-20 align-top font-mono text-xs">{i.code}</TableCell>
+                          <TableCell className="align-top">
+                            <div className="flex flex-wrap items-center gap-2 font-medium">
+                              {i.title}
+                              {i.is_critical ? <Badge variant="danger"><ShieldAlert /> Critical</Badge> : null}
+                              {!i.is_active ? <Badge variant="muted">Inactive</Badge> : null}
+                            </div>
+                            {i.guidance ? <div className="line-clamp-1 text-xs text-muted-foreground">{i.guidance}</div> : null}
+                          </TableCell>
+                          <TableCell className="w-24 align-top text-xs">{PRIORITY_LABEL[priorityOf(i.default_priority)]}</TableCell>
+                          <TableCell className="w-28 align-top">
+                            <div className="flex flex-wrap gap-1">
+                              {(i.master_item_engagement_types ?? []).map((x) => <Badge key={x.engagement_type_id} variant="secondary">{typeById.get(x.engagement_type_id)?.code}</Badge>)}
+                            </div>
+                          </TableCell>
+                          <TableCell className="w-12 align-top text-xs tabular" title="Revision">r{i.revision}</TableCell>
+                          <TableCell className="w-10 align-top"><Button size="icon-sm" variant="ghost" onClick={() => edit(i)} aria-label={`Edit ${i.code}`}><Pencil /></Button></TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ))}
+            </Card>
+          );
+        })}
+        {grouped.length === 0 ? (
+          <Card className="p-10 text-center text-sm text-muted-foreground">No items match.</Card>
+        ) : null}
+      </div>
 
       <Dialog open={Boolean(draft)} onOpenChange={(o) => !o && setDraft(null)}>
         <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
@@ -326,21 +358,24 @@ export function ChecklistAdmin({
                 <Select value={draft.default_folder} onValueChange={(v) => (v === NEW ? (setNewKind("folder"), setNewName("")) : setDraft({ ...draft, default_folder: v }))}>
                   <SelectTrigger aria-label="Default folder"><SelectValue placeholder="Choose a folder" /></SelectTrigger>
                   <SelectContent>
-                    {folderOptions.map((f) => <SelectItem key={f.id} value={f.name}>{f.name}{f.is_active ? "" : " (inactive)"}</SelectItem>)}
+                    {inCategoryFolders.length ? (
+                      <>
+                        <div className="px-2 py-1 text-[11px] font-medium text-muted-foreground">In this category</div>
+                        {inCategoryFolders.map((f) => <SelectItem key={f.id} value={f.name}>{f.name}{f.is_active ? "" : " (inactive)"}</SelectItem>)}
+                      </>
+                    ) : null}
+                    {otherFolders.length ? (
+                      <>
+                        <div className="-mx-1 my-1 h-px bg-border" role="separator" />
+                        <div className="px-2 py-1 text-[11px] font-medium text-muted-foreground">Other folders</div>
+                        {otherFolders.map((f) => <SelectItem key={f.id} value={f.name}>{f.name}{f.is_active ? "" : " (inactive)"}</SelectItem>)}
+                      </>
+                    ) : null}
                     <div role="separator" className="-mx-1 my-1 h-px bg-border" />
                     <SelectItem value={NEW}>+ New folder…</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>File classification</Label>
-                <Select value={draft.file_class} onValueChange={(v) => setDraft({ ...draft, file_class: v as Draft["file_class"] })}>
-                  <SelectTrigger aria-label="File classification"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {FILE_CLASS_ORDER.map((c) => <SelectItem key={c} value={c}>{FILE_CLASS[c].label} — {FILE_CLASS[c].description.toLowerCase()}</SelectItem>)}
-                    <SelectItem value={NONE}>Not classified</SelectItem>
-                  </SelectContent>
-                </Select>
+                <p className="text-xs text-muted-foreground">Folders in the chosen category are listed first.</p>
               </div>
               <div className="space-y-1.5">
                 <Label>Default priority</Label>
@@ -394,7 +429,7 @@ export function ChecklistAdmin({
             <DialogDescription>
               {newKind === "category"
                 ? "A short code is generated from the name; you can manage categories under Categories & folders."
-                : "Use the numbering of the other folders, e.g. 19 Investments."}
+                : "Give the folder a clear name, e.g. Intangible assets. It is filed under the item's category."}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={addNew} className="space-y-4">

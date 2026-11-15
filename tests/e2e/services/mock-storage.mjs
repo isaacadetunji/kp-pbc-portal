@@ -152,6 +152,34 @@ async function list(res, bucket, body) {
   send(res, 200, rows.slice(offset, offset + limit));
 }
 
+// POST /object/move  { bucketId, sourceKey, destinationKey }  — rename within a bucket.
+// POST /object/copy  { bucketId, sourceKey, destinationKey }  — duplicate within a bucket.
+async function moveOrCopy(res, body, { remove: doRemove }) {
+  const bucket = body.bucketId ?? body.bucket;
+  const from = body.sourceKey;
+  const to = body.destinationKey;
+  if (!bucket || !from || !to) return fail(res, 400, "InvalidRequest", "bucketId, sourceKey and destinationKey are required");
+  const src = objectFile(bucket, from);
+  const dst = objectFile(bucket, to);
+  if (!fs.existsSync(src)) {
+    // Idempotent move: if the source is already gone but the destination exists, report success.
+    if (doRemove && fs.existsSync(dst)) return send(res, 200, { message: "Successfully moved" });
+    return fail(res, 404, "not_found", "Object not found");
+  }
+  await fsp.mkdir(path.dirname(dst), { recursive: true });
+  await fsp.copyFile(src, dst);
+  const srcMeta = metaFile(bucket, from);
+  if (fs.existsSync(srcMeta)) {
+    await fsp.mkdir(path.dirname(metaFile(bucket, to)), { recursive: true });
+    await fsp.copyFile(srcMeta, metaFile(bucket, to));
+  }
+  if (doRemove) {
+    await fsp.rm(src, { force: true });
+    await fsp.rm(srcMeta, { force: true });
+  }
+  send(res, 200, { message: doRemove ? "Successfully moved" : "Successfully copied" });
+}
+
 async function remove(res, bucket, body) {
   const out = [];
   for (const key of body.prefixes ?? []) {
@@ -210,6 +238,12 @@ const server = http.createServer(async (req, res) => {
         if (!t || t.op !== "read" || t.bucket !== bucket || t.key !== key) return fail(res, 400, "InvalidSignature", "invalid or expired token");
         return download(res, bucket, key);
       }
+    }
+
+    if ((p === "/object/move" || p === "/object/copy") && m === "POST") {
+      if (!isService()) return fail(res, 403, "Unauthorized", "service_role required");
+      const body = JSON.parse((await readBody(req)).toString() || "{}");
+      return moveOrCopy(res, body, { remove: p === "/object/move" });
     }
 
     if (p.startsWith("/object/list/") && m === "POST") {

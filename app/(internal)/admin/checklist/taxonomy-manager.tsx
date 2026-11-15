@@ -119,11 +119,13 @@ export function TaxonomyManager({
     })),
     [categories, itemCountByCategory],
   );
+  const catNameById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const folderRows = useMemo<Row[]>(
     () => [...folders].sort((a, b) => a.sort_order - b.sort_order).map((f) => ({
-      id: f.id, name: f.name, is_active: f.is_active, count: itemCountByFolder[f.name.toLowerCase()] ?? 0,
+      id: f.id, name: f.name, sub: f.category_id ? catNameById.get(f.category_id) ?? null : null,
+      is_active: f.is_active, count: itemCountByFolder[f.name.toLowerCase()] ?? 0,
     })),
-    [folders, itemCountByFolder],
+    [folders, itemCountByFolder, catNameById],
   );
 
   const done = (res: { ok: boolean; error?: string }, msg?: string) => {
@@ -192,7 +194,7 @@ export function TaxonomyManager({
               if (ok) setFolderName("");
             }}
           >
-            <Input value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="e.g. 19 Investments" aria-label="New folder name" required />
+            <Input value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="e.g. Intangible assets" aria-label="New folder name" required />
             <Button type="submit" disabled={busy}><FolderPlus /> Add</Button>
           </form>
         </CardContent>

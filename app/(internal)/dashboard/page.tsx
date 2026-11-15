@@ -86,7 +86,7 @@ export default async function DashboardPage() {
         <Kpi label="My items queried" value={queried.length} icon={MessageSquareWarning} tone="bg-warning-soft text-warning ring-1 ring-warning/10" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]">
         <Card>
           <CardHeader className="flex-row items-center justify-between border-b pb-4">
             <CardTitle>My engagements</CardTitle>
@@ -101,9 +101,9 @@ export default async function DashboardPage() {
                   const p = progress.get(e.id);
                   return (
                     <li key={e.id}>
-                      <Link href={`/engagements/${e.id}`} className="group -mx-2 grid gap-3 rounded-lg px-2 py-3.5 transition-colors hover:bg-accent/40 sm:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem] sm:items-center sm:gap-6">
+                      <Link href={`/engagements/${e.id}`} className="group -mx-2 grid gap-3 rounded-lg px-2 py-3.5 transition-colors hover:bg-accent/40 sm:grid-cols-[minmax(0,1fr)_8rem_8rem] sm:items-center sm:gap-5">
                         <div className="min-w-0">
-                          <div className="truncate font-semibold text-foreground group-hover:text-primary">{e.clients?.name}</div>
+                          <div className="font-semibold text-foreground group-hover:text-primary [overflow-wrap:anywhere]">{e.clients?.name}</div>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <span className="font-mono text-[11px]">{e.code}</span>
                             <EngagementStatusBadge status={e.status} />
