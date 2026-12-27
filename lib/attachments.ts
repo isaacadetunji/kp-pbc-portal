@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FileKind } from "@/lib/types";
 
 export type AttachmentSide = "client" | "firm";
-export type AttachmentKind = "submission" | "sample" | "firm_document" | "additional";
+export type AttachmentKind = "submission" | "sample" | "firm_document" | "additional" | "prior_year";
 
 export interface AttachmentRow {
   id: string;
@@ -47,7 +47,7 @@ export function zipSegment(s: string, max = 80) {
  */
 export async function loadAttachments(supabase: SupabaseClient, engagementId: string, side: AttachmentSide): Promise<AttachmentRow[]> {
   const kinds: FileKind[] = side === "client" ? ["client_submission", "sample_support"] : ["firm_document"];
-  const [{ data: files }, { data: docs }, { data: items }, { data: folders }, { data: lines }] = await Promise.all([
+  const [{ data: files }, { data: docs }, { data: items }, { data: folders }, { data: lines }, { data: carried }] = await Promise.all([
     supabase
       .from("request_item_files")
       .select("id, request_item_id, version_no, file_name, mime_type, size_bytes, sha256, storage_path, storage_provider, uploaded_by, uploaded_at, submitted_at, kind, sample_line_id")
@@ -69,6 +69,9 @@ export async function loadAttachments(supabase: SupabaseClient, engagementId: st
     side === "client"
       ? supabase.from("sample_lines").select("id, line_no").eq("engagement_id", engagementId)
       : Promise.resolve({ data: [] as { id: string; line_no: number }[] }),
+    side === "client"
+      ? supabase.from("request_item_carried_files").select("request_item_id, source_year, file:file_id(id, request_item_id, version_no, file_name, mime_type, size_bytes, sha256, storage_path, storage_provider, uploaded_by, uploaded_at, submitted_at, kind, sample_line_id)").eq("engagement_id", engagementId)
+      : Promise.resolve({ data: [] }),
   ]);
 
   type F = { id: string; request_item_id: string; version_no: number; file_name: string; mime_type: string | null; size_bytes: number; sha256: string | null; storage_path: string; storage_provider: "supabase" | "sharepoint"; uploaded_by: string; uploaded_at: string; kind: FileKind; sample_line_id: string | null };
@@ -76,7 +79,15 @@ export async function loadAttachments(supabase: SupabaseClient, engagementId: st
   const itemMap = new Map(((items ?? []) as { id: string; code: string; title: string; folder_id: string; current_version: number; sort_order: number }[]).map((i) => [i.id, i]));
   const folderMap = new Map(((folders ?? []) as { id: string; name: string; sort_order: number }[]).map((f) => [f.id, f]));
   const lineMap = new Map(((lines ?? []) as { id: string; line_no: number }[]).map((l) => [l.id, l.line_no]));
-  const fileRows = (files ?? []) as F[];
+  /* Files rolled forward sit under the new request but stay the same file. */
+  const carriedYear = new Map<string, number>();
+  const carriedFiles: F[] = [];
+  for (const c of (carried ?? []) as unknown as { request_item_id: string; source_year: number; file: F | null }[]) {
+    if (!c.file || carriedYear.has(c.file.id)) continue;
+    carriedYear.set(c.file.id, c.source_year);
+    carriedFiles.push({ ...c.file, request_item_id: c.request_item_id });
+  }
+  const fileRows = [...((files ?? []) as F[]), ...carriedFiles];
   const docRows = (docs ?? []) as D[];
 
   const uploaderIds = [...new Set([...fileRows.map((f) => f.uploaded_by), ...docRows.map((d) => d.uploaded_by)])];
@@ -105,11 +116,13 @@ export async function loadAttachments(supabase: SupabaseClient, engagementId: st
     const folder = item ? folderMap.get(item.folder_id) : undefined;
     const folderName = folder?.name ?? "Unfiled";
     const itemDir = `${zipSegment(folderName)}/${zipSegment(`${item?.code ?? "Item"} ${item?.title ?? ""}`)}`;
-    const kind: AttachmentKind = f.kind === "client_submission" ? "submission" : f.kind === "sample_support" ? "sample" : "firm_document";
+    const fromYear = carriedYear.get(f.id);
+    const kind: AttachmentKind = fromYear ? "prior_year" : f.kind === "client_submission" ? "submission" : f.kind === "sample_support" ? "sample" : "firm_document";
     const lineNo = f.sample_line_id ? lineMap.get(f.sample_line_id) ?? null : null;
     const name = zipSegment(f.file_name, 120);
     const zipPath =
       kind === "submission" ? `${itemDir}/v${f.version_no} ${name}`
+        : kind === "prior_year" ? `${itemDir}/FY${fromYear} ${name}`
         : kind === "sample" ? `${itemDir}/Samples/L${lineNo ?? "?"} ${name}`
           : `${itemDir}/${name}`;
     out.push({
@@ -119,7 +132,7 @@ export async function loadAttachments(supabase: SupabaseClient, engagementId: st
       item_code: item?.code ?? null, item_title: item?.title ?? null,
       version_no: kind === "submission" ? f.version_no : null,
       latest: kind !== "submission" || (item ? f.version_no === item.current_version : true),
-      line_no: lineNo, description: null, zip_path: unique(zipPath),
+      line_no: lineNo, description: fromYear ? `Rolled forward from FY${fromYear}` : null, zip_path: unique(zipPath),
     });
     sortKey.push((folder?.sort_order ?? 9999) * 1e6 + (item?.sort_order ?? 0));
   }

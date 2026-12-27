@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
-  CalendarDays, CheckCircle2, Download, Eye, FileText, FolderOpen, History, Loader2, Lock, LockOpen, MessageSquareWarning,
+  CalendarDays, CheckCircle2, Download, Eye, Highlighter, FileText, FolderOpen, History, Loader2, Lock, LockOpen, MessageSquareWarning,
   MinusCircle, Pencil, RotateCcw, Send, ShieldAlert, ShieldOff, Trash2, Users,
 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -19,6 +20,7 @@ import { CommentThread } from "@/components/items/comment-thread";
 import { FileUploader } from "@/components/items/file-uploader";
 import { SampleSchedulePanel } from "@/components/items/sample-schedule";
 import { AssigneeAvatars, AssigneePicker, selectionFrom, type AssigneeSelection, type PersonWithRole } from "@/components/items/assignees";
+import { CopyLink } from "@/components/documents/copy-link";
 import { removeDraftFile } from "@/lib/actions/uploads";
 import { createClient } from "@/lib/supabase/client";
 import { fmtDate, fmtDateTime, isOverdue } from "@/lib/dates";
@@ -57,6 +59,8 @@ export function lockRights(perms: ItemPerms, item: Pick<RequestItem, "is_locked"
   return { canLock, canModifyLocked, canToggle: item.is_locked ? canModifyLocked : canLock };
 }
 
+interface CarriedFile { source_year: number; file: ItemFile | null }
+
 type NoteAction = { action: ReviewAction | "waive"; title: string; description: string; required: boolean; cta: string } | null;
 
 export function ItemDetailSheet({
@@ -92,6 +96,7 @@ export function ItemDetailSheet({
   const supabase = createClient();
   const [current, setCurrent] = useState<RequestItem | null>(item);
   const [files, setFiles] = useState<ItemFile[]>([]);
+  const [carried, setCarried] = useState<CarriedFile[]>([]);
   const [hasSchedule, setHasSchedule] = useState(false);
   const [tab, setTab] = useState("files");
   const [history, setHistory] = useState<StatusHistory[]>([]);
@@ -107,14 +112,16 @@ export function ItemDetailSheet({
 
   const load = useCallback(async () => {
     if (!item) return;
-    const [{ data: fresh }, { data: f }, h, { data: as }] = await Promise.all([
+    const [{ data: fresh }, { data: f }, h, { data: as }, { data: cf }] = await Promise.all([
       supabase.from("request_items").select("*").eq("id", item.id).maybeSingle(),
       supabase.from("request_item_files").select("*").eq("request_item_id", item.id).order("version_no", { ascending: false }).order("uploaded_at"),
       audience === "team"
         ? supabase.from("status_history").select("*").eq("entity_type", "request_item").eq("entity_id", item.id).order("changed_at", { ascending: false })
         : Promise.resolve({ data: [] }),
       supabase.from("request_item_assignees").select("*").eq("request_item_id", item.id).order("assigned_at"),
+      supabase.from("request_item_carried_files").select("source_year, file:file_id(*)").eq("request_item_id", item.id).order("carried_at"),
     ]);
+    setCarried((cf as unknown as CarriedFile[]) ?? []);
     if (fresh) setCurrent(fresh as RequestItem);
     setAssigneeRows((as as ItemAssignee[]) ?? []);
     setAssignDraft(null);
@@ -164,7 +171,7 @@ export function ItemDetailSheet({
   const folder = folders.find((f) => f.id === it.folder_id);
   const engagementOpen = OPEN_ENGAGEMENT.includes(engagementStatus);
   const canUpload = engagementOpen && UPLOADABLE.includes(it.status) && (audience === "client" || isTeam);
-  const overdue = isOverdue(it.due_date, it.status);
+  const overdue = isOverdue(it.due_date, it.status, it.is_waived);
 
   async function refreshAll() {
     await load();
@@ -251,6 +258,15 @@ export function ItemDetailSheet({
     refreshAll();
   }
 
+  async function undoCarry() {
+    setBusy(true);
+    const { error } = await supabase.rpc("undo_carry_forward", { p_item_id: it.id });
+    setBusy(false);
+    if (error) return toast.error(friendlyError(error));
+    toast.success("Prior-year files removed. The request is back on the list.");
+    refreshAll();
+  }
+
   async function del() {
     if (!confirm(`Delete ${it.code} "${it.title}"? This cannot be undone.`)) return;
     const { error } = await supabase.rpc("delete_request_item", { p_item_id: it.id });
@@ -277,6 +293,12 @@ export function ItemDetailSheet({
           </a>
         </Button>
       ) : null}
+      {audience === "team" && PREVIEWABLE.test(f.mime_type ?? "") && f.submitted_at ? (
+        <Button asChild variant="ghost" size="icon-sm" title="Annotate" aria-label={`Annotate ${f.file_name}`}>
+          <Link href={`/documents/${f.id}`}><Highlighter /></Link>
+        </Button>
+      ) : null}
+      {f.submitted_at ? <CopyLink id={f.id} name={f.file_name} /> : null}
       <Button asChild variant="ghost" size="icon-sm" aria-label={`Download ${f.file_name}`}>
         <a href={`/api/files/${f.id}`}>
           <Download />
@@ -513,7 +535,7 @@ export function ItemDetailSheet({
               ) : null}
               {canUpload ? (
                 <div className="space-y-3">
-                  <FileUploader itemId={it.id} allowedExtensions={upload.allowedExtensions} maxFileMb={upload.maxFileMb} onUploaded={load} />
+                  <FileUploader itemId={it.id} allowedExtensions={upload.allowedExtensions} maxFileMb={upload.maxFileMb} onUploaded={load} scanName={`${it.code} ${it.title}`.slice(0, 100)} />
                   {drafts.length ? (
                     <div className="space-y-2 rounded-lg border border-info/30 bg-info-soft/40 p-3">
                       <div className="text-sm font-medium">Ready to submit ({drafts.length})</div>
@@ -537,7 +559,19 @@ export function ItemDetailSheet({
                 <p className="text-sm text-muted-foreground">The engagement team is reviewing this item. You can still add comments.</p>
               ) : null}
 
-              {versions.length === 0 ? (
+              {carried.length ? (
+                <div className="space-y-2 rounded-lg border border-info/30 bg-info-soft/40 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex-1 text-sm font-semibold">Already on file from FY{carried[0]!.source_year}</div>
+                    {isTeam && (perms.canEdit ?? perms.canManage) && (engagementStatus === "draft" || engagementStatus === "awaiting_approval") ? (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={undoCarry}><RotateCcw /> Ask for it again</Button>
+                    ) : null}
+                  </div>
+                  <ul className="space-y-2">{carried.map((c) => (c.file ? fileRow(c.file) : null))}</ul>
+                </div>
+              ) : null}
+
+              {versions.length === 0 && carried.length ? null : versions.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No files submitted yet.</p>
               ) : (
                 versions.map(([v, list], idx) => (

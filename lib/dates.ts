@@ -15,8 +15,8 @@ export function daysOverdue(due: string | null | undefined): number {
   }
 }
 
-export function isOverdue(due: string | null | undefined, status: string): boolean {
-  if (!due) return false;
+export function isOverdue(due: string | null | undefined, status: string, waived = false): boolean {
+  if (!due || waived) return false;
   return (status === "requested" || status === "queried") && due < lagosToday();
 }
 

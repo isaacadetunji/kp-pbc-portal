@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { requireStaff } from "@/lib/auth";
 import type { EngagementType, MasterCategory, MasterFolder, MasterItemWithClass } from "@/lib/types";
@@ -22,6 +24,7 @@ export default async function ChecklistPage() {
       <PageHeader
         title="Master checklist"
         description="The standard library of request items. Edits create a new revision and apply to new engagements only; live engagements get a “master updated” notice."
+        actions={<Button asChild variant="outline"><Link href="/admin/checklist/library">Checklist library</Link></Button>}
       />
       <ChecklistAdmin
         items={(items.data as MasterItemWithClass[]) ?? []}

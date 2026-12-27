@@ -15,6 +15,7 @@ import { loadAttachments, publicAttachment } from "@/lib/attachments";
 import { Alert } from "@/components/ui/alert";
 import { getPermissions, requireStaff } from "@/lib/auth";
 import { engagementMilestones, loadEngagement, loadClientUsers, type ClientAccessRow } from "@/lib/engagement-data";
+import { loadTemplates } from "@/lib/planning-data";
 import { getUploadSettings } from "@/lib/settings";
 import type { ClientContact, EngagementDocument, EngagementEvent, Person } from "@/lib/types";
 
@@ -42,7 +43,7 @@ export default async function EngagementPage({
   const { supabase, profile } = await requireStaff();
   const bundle = await loadEngagement(supabase, id);
   if (!bundle) notFound();
-  const { engagement, client, type, folders, items, team, progress, folderProgress, fileCounts, commentCounts, assignees } = bundle;
+  const { engagement, client, type, folders, items, team, progress, folderProgress, fileCounts, commentCounts, assignees, priorYears } = bundle;
 
   const [canManage, canAccept, isLead, canEdit, isTeam, upload, appPerms, clientUsers] = await Promise.all([
     supabase.rpc("can_manage_engagement", { p_engagement_id: id }).then((r) => Boolean(r.data)),
@@ -69,7 +70,7 @@ export default async function EngagementPage({
   let content: React.ReactNode = null;
 
   if (tab === "requests") {
-    const [{ data: updates }, { data: master }, { data: samples }] = await Promise.all([
+    const [{ data: updates }, { data: master }, { data: samples }, templates] = await Promise.all([
       supabase.from("v_master_updates").select("request_item_id").eq("engagement_id", id),
       canManage
         ? supabase
@@ -79,6 +80,7 @@ export default async function EngagementPage({
             .order("sort_order")
         : Promise.resolve({ data: [] }),
       supabase.from("v_sample_progress").select("request_item_id, received_lines, total_lines, na_lines").eq("engagement_id", id),
+      canEdit ? loadTemplates((engagement as unknown as { unit_id: string }).unit_id) : Promise.resolve([]),
     ]);
     const sampleProgress = Object.fromEntries(
       ((samples ?? []) as { request_item_id: string; received_lines: number; total_lines: number; na_lines: number }[]).map((s) => [
@@ -112,6 +114,8 @@ export default async function EngagementPage({
         masterUpdates={updates?.length ?? 0}
         masterOptions={masterOptions}
         sampleProgress={sampleProgress}
+        priorYears={priorYears}
+        templates={templates}
         approval={{ requestedByName: requester?.full_name, requestedAt: engagement.approval_requested_at }}
       />
     );

@@ -17,6 +17,13 @@ export interface StaffPerson {
 export interface Availability { user_id: string; leave_from: string | null; leave_to: string | null; live_engagements: number }
 export interface ReusableTeam { id: string; name: string; lead_id: string; member_ids: string[]; is_active: boolean }
 
+/** A checklist in the library: by unit, and optionally for one industry. */
+export interface ChecklistTemplateItem {
+  id: string; code: string; title: string; description: string | null; folder: string; is_critical: boolean;
+  priority: "low" | "normal" | "important" | "urgent"; file_class: "permanent" | "current"; sort_order: number;
+}
+export interface ChecklistTemplate { id: string; unit_id: string; industry_id: string | null; name: string; is_active: boolean; items: ChecklistTemplateItem[] }
+
 export type FeeStatus = "not_invoiced" | "invoiced" | "part_paid" | "paid";
 export type FileStatus = "not_started" | "draft" | "in_review" | "signed_off";
 export type QcStatus = "not_required" | "pending" | "in_review" | "cleared";

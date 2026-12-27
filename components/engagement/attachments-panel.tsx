@@ -2,13 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Download, FileArchive, FileText, Search, X } from "lucide-react";
+import Link from "next/link";
+import { Download, FileArchive, FileText, Highlighter, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CopyLink } from "@/components/documents/copy-link";
 import type { AttachmentKind, PublicAttachment } from "@/lib/attachments";
 import { fmtDateTime } from "@/lib/dates";
 import { cn, formatBytes } from "@/lib/utils";
@@ -19,6 +21,7 @@ const KIND_LABEL: Record<AttachmentKind, string> = {
   sample: "Sample support",
   firm_document: "Shared on a request",
   additional: "Additional document",
+  prior_year: "Rolled forward",
 };
 const MAX_IDS_IN_URL = 150;
 const ZIP_LIMIT = 500 * 1024 * 1024;
@@ -201,6 +204,10 @@ export function AttachmentsPanel({
                     </div>
                     <div className="text-xs text-muted-foreground tabular md:text-right">{formatBytes(r.size_bytes)}</div>
                   </div>
+                  {side === "client" && /^(application\/pdf|image\/(png|jpe?g|gif|webp))$/i.test(r.mime_type ?? "") ? (
+                    <Button asChild variant="ghost" size="icon-sm" title="Annotate" aria-label={`Annotate ${r.file_name}`}><Link href={`/documents/${r.id}`}><Highlighter /></Link></Button>
+                  ) : null}
+                  <CopyLink id={r.id} name={r.file_name} />
                   <Button asChild variant="ghost" size="icon-sm" aria-label={`Download ${r.file_name}`}>
                     <a href={r.source === "document" ? `/api/documents/${r.id}` : `/api/files/${r.id}`}><Download /></a>
                   </Button>
