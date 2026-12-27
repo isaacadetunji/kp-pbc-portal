@@ -42,7 +42,7 @@ export default async function PortalEngagementPage({
   const bundle = await loadEngagement(supabase, id);
   if (!bundle) notFound();
   await supabase.rpc("touch_client_access", { p_engagement_id: id });
-  const { engagement, client, type, folders, items, team, progress, folderProgress, fileCounts, commentCounts, assignees } = bundle;
+  const { engagement, client, type, folders, items, team, progress, folderProgress, fileCounts, commentCounts, assignees, priorYears } = bundle;
   const released = isReleased(engagement.status);
   const [upload, clientUsers] = await Promise.all([getUploadSettings(), loadClientUsers(supabase, id)]);
   const maxMb = engagement.max_upload_mb ?? upload.maxFileMb;
@@ -67,6 +67,7 @@ export default async function PortalEngagementPage({
         progress={progress}
         fileCounts={fileCounts}
         commentCounts={commentCounts}
+        priorYears={priorYears}
         userId={profile.id}
         upload={{ allowedExtensions: upload.allowedExtensions, maxFileMb: maxMb }}
       />

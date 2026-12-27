@@ -37,6 +37,15 @@ One login, two modules. **Dashboard** (`/dashboard`) is internal: allocation, pr
 
 ---
 
+## Bridge tools
+
+- **Scan with camera.** Next to every client submission upload. It finds the page, straightens it, removes shadows and saves one PDF. All processing happens in the browser. It needs HTTPS and camera permission; choosing a photo works without either.
+- **Reference links.** The link icon on a received file copies `/d/<id>` for a working paper. It opens only for signed-in people who may already see that file.
+- **Annotations.** `/documents/<id>` shows a PDF or image with highlights, pen marks, notes and reference tags. Marks sit on a separate layer, so the stored file never changes. Clients cannot read them. "Revert to original" hides them and "Restore" brings them back.
+- **Checklist library.** `/admin/checklist/library` holds request lists by unit and industry, typed in or uploaded from Excel (`code`, `title`, `description`, `folder`, `file_class`, `critical`, `priority`). The new engagement form proposes the list that matches the client's industry.
+- **Roll forward.** While a list is a draft or awaiting approval, accepted documents from an earlier engagement of the same client and unit can be linked in and marked received. Files are not copied and confidential (locked) requests are never offered. If either engagement moves to another client, the link is removed and the request reopens.
+- **Counts.** Waived requests no longer count as outstanding or overdue on any screen or in client reminders.
+
 ## Contents
 
 1. [What's in Phase 1](#whats-in-phase-1) (and [1.1](#whats-in-phase-11), [1.2](#whats-in-phase-12-engagement-workspace))

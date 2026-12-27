@@ -43,7 +43,7 @@ export default defineConfig({
         launchOptions: {
           ...(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {}),
           // Everything is on localhost; never route the browser through an outbound proxy.
-          args: ["--no-proxy-server"],
+          args: ["--no-proxy-server", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
         },
       },
     },

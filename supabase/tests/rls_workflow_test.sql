@@ -1286,7 +1286,7 @@ select pg_temp.assert(public.reminder_is_due('weekly', 1::smallint, array['17:00
   and not public.reminder_is_due('weekdays', 1::smallint, array['09:00']::time[], 6, '10:00')
   and not public.reminder_is_due('off', 1::smallint, array['00:00']::time[], 1, '23:00'), 'reminder schedule rules (weekly / weekdays / off / time of day)');
 select set_config('test.cfo_n', (select count(*)::text from public.request_items ri
-  where ri.engagement_id = current_setting('test.eng')::uuid and ri.status in ('requested', 'queried') and not ri.is_locked), false);
+  where ri.engagement_id = current_setting('test.eng')::uuid and ri.status in ('requested', 'queried') and not ri.is_locked and not ri.is_waived), false);
 select pg_temp.assert((select item_count = current_setting('test.cfo_n')::int and jsonb_array_length(items) = item_count
   from public.reminder_digests_due(current_setting('test.mon10')::timestamptz)
   where engagement_id = current_setting('test.eng')::uuid and audience = 'client' and email = 'cfo@client.test'),

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { getPermissions, requireStaff } from "@/lib/auth";
-import type { Industry, StaffLevel, StaffPerson, Unit } from "@/lib/planning";
+import type { ChecklistTemplate, Industry, StaffLevel, StaffPerson, Unit } from "@/lib/planning";
 
 export const UNIT_COOKIE = "kp-unit";
 
@@ -40,4 +40,12 @@ export async function loadIndustries(): Promise<Industry[]> {
   const { supabase } = await requireStaff();
   const { data } = await supabase.from("industries").select("*").order("sort_order").order("name");
   return (data as Industry[]) ?? [];
+}
+
+export async function loadTemplates(unitId: string, includeInactive = false): Promise<ChecklistTemplate[]> {
+  const { supabase } = await requireStaff();
+  let q = supabase.from("checklist_templates").select("id, unit_id, industry_id, name, is_active, items:checklist_template_items(*)").eq("unit_id", unitId).order("name");
+  if (!includeInactive) q = q.eq("is_active", true);
+  const { data } = await q;
+  return ((data as unknown as ChecklistTemplate[]) ?? []).map((t) => ({ ...t, items: [...t.items].sort((a, b) => a.sort_order - b.sort_order || a.code.localeCompare(b.code)) }));
 }

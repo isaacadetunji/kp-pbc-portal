@@ -22,6 +22,6 @@ $PSQL -f "$HERE/supabase_stubs.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do echo "-> $(basename "$f")"; $PSQL -f "$f"; done
 echo "-> seed.sql"; $PSQL -f "$ROOT/supabase/seed.sql"
 $PSQL -f "$ROOT/supabase/seed.sql"   # re-runnable
-echo "-> tests"; $PSQL -f "$HERE/rls_workflow_test.sql" -f "$HERE/dashboard_test.sql" -f "$HERE/jobs_test.sql" >/dev/null 2>"$DATA/test.err" || { grep -v "^psql.*NOTICE:  ok" "$DATA/test.err" | tail -20; exit 1; }
+echo "-> tests"; $PSQL -f "$HERE/rls_workflow_test.sql" -f "$HERE/dashboard_test.sql" -f "$HERE/jobs_test.sql" -f "$HERE/bridge_tools_test.sql" >/dev/null 2>"$DATA/test.err" || { grep -v "^psql.*NOTICE:  ok" "$DATA/test.err" | tail -20; exit 1; }
 grep -c "NOTICE:  ok" "$DATA/test.err" | xargs -I{} echo "{} assertions passed"
 echo "ALL DATABASE TESTS PASSED"

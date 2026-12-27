@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, LeaveWarning, MemberPicker, NativeSelect, PersonSelect } from "@/components/dashboard/fields";
 import { useAvailability } from "@/components/dashboard/use-availability";
-import { fmtMoney, type ReusableTeam, type StaffPerson } from "@/lib/planning";
+import { fmtMoney, type ChecklistTemplate, type ReusableTeam, type StaffPerson } from "@/lib/planning";
 import { createClient } from "@/lib/supabase/client";
 import { MONTHS } from "@/lib/constants";
 import type { Client, ClientContact, EngagementType, MasterCategory, MasterItem } from "@/lib/types";
@@ -46,10 +46,10 @@ export interface WizardAllocation {
 }
 
 export function NewEngagementWizard({
-  me, initialClientId, initialYear, unitId, teams, allocations, clients, contacts, types, staff, categories, masterItems,
+  me, initialClientId, initialYear, unitId, teams, allocations, clients, contacts, types, staff, categories, masterItems, templates,
 }: {
   me: string; initialClientId?: string; initialYear?: number; unitId: string; teams: ReusableTeam[]; allocations: WizardAllocation[]; clients: Client[]; contacts: ClientContact[]; types: EngagementType[];
-  staff: StaffPerson[]; categories: MasterCategory[]; masterItems: MasterItem[];
+  staff: StaffPerson[]; categories: MasterCategory[]; masterItems: MasterItem[]; templates: ChecklistTemplate[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -78,6 +78,9 @@ export function NewEngagementWizard({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [proposedFor, setProposedFor] = useState<string | null>(null);
+  /* "" is the master checklist, otherwise a checklist from the library */
+  const [source, setSource] = useState("");
+  const template = templates.find((t) => t.id === source);
   const [plannedStart, setPlannedStart] = useState("");
   const [docsDue, setDocsDue] = useState("");
   const [reportDue, setReportDue] = useState("");
@@ -110,13 +113,24 @@ export function NewEngagementWizard({
     () => masterItems.filter((m) => (m.master_item_engagement_types ?? []).some((x) => x.engagement_type_id === typeId)),
     [masterItems, typeId],
   );
-  const byCategory = useMemo(
-    () =>
-      categories
-        .map((c) => ({ category: c, items: masterItems.filter((m) => m.category_id === c.id) }))
-        .filter((g) => g.items.length > 0),
-    [categories, masterItems],
-  );
+  const groups = useMemo(() => {
+    if (template) {
+      const rows = template.items.map((i) => ({ id: i.id, code: i.code, title: i.title, folder: i.folder, is_critical: i.is_critical }));
+      return [...new Set(rows.map((r) => r.folder))].map((f) => ({ key: f, name: f, items: rows.filter((r) => r.folder === f) }));
+    }
+    return categories
+      .map((c) => ({
+        key: c.id, name: c.name,
+        items: masterItems.filter((m) => m.category_id === c.id).map((m) => ({ id: m.id, code: m.code, title: m.title, folder: m.default_folder, is_critical: m.is_critical })),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [categories, masterItems, template]);
+
+  function propose(id: string) {
+    const t = templates.find((x) => x.id === id);
+    setSource(id);
+    setSelected(new Set(t ? t.items.map((i) => i.id) : applicable.map((m) => m.id)));
+  }
 
   const defaultName = `${type?.name ?? ""} FY${end.slice(0, 4)}`;
 
@@ -129,10 +143,13 @@ export function NewEngagementWizard({
   }
 
   function goToList() {
-    // Propose the list for the chosen engagement type (only on first visit or type change)
-    if (proposedFor !== typeId) {
-      setSelected(new Set(applicable.map((m) => m.id)));
-      setProposedFor(typeId);
+    // Propose a list on the first visit, and again when the type or the client changes.
+    // The library checklist for the client's industry wins over the master checklist.
+    const key = `${typeId}|${clientId}`;
+    if (proposedFor !== key) {
+      const industry = (client as { industry_id?: string | null } | undefined)?.industry_id;
+      propose((industry && templates.find((t) => t.industry_id === industry && t.items.length)?.id) || "");
+      setProposedFor(key);
     }
     setStep(2);
   }
@@ -140,10 +157,10 @@ export function NewEngagementWizard({
   async function create() {
     if (!client || !type) return;
     setBusy(true);
-    const { data, error } = await createClient().rpc("create_dashboard_engagement", {
+    const { data, error } = await createClient().rpc("create_engagement_from_checklist", {
       p: {
         client_id: client.id, engagement_type_id: type.id, name: name.trim() || defaultName, period_start: start, period_end: end,
-        lead_id: leadId, eqcr_id: eqcrId, master_item_ids: [...selected], default_due_date: dueDate,
+        lead_id: leadId, eqcr_id: eqcrId, master_item_ids: template ? [] : [...selected], template_item_ids: template ? [...selected] : [], default_due_date: dueDate,
         team: [
           ...(partnerId ? [{ user_id: partnerId, team_role: "partner" }] : []),
           ...(managerId ? [{ user_id: managerId, team_role: "manager" }] : []),
@@ -167,7 +184,7 @@ export function NewEngagementWizard({
 
   const clientContacts = contacts.filter((c) => c.client_id === clientId);
   const datesInvalid = Boolean((docsDue && reportDue && reportDue < docsDue) || (plannedStart && plannedEnd && plannedEnd < plannedStart));
-  const critical = masterItems.filter((m) => selected.has(m.id) && m.is_critical).length;
+  const critical = groups.flatMap((g) => g.items).filter((m) => selected.has(m.id) && m.is_critical).length;
 
   return (
     <div className="space-y-6">
@@ -362,23 +379,31 @@ export function NewEngagementWizard({
           <CardHeader>
             <CardTitle>Proposed request list</CardTitle>
             <CardDescription>
-              {selected.size} items selected ({critical} critical). Items applicable to {type?.name} are pre-selected; add or remove any. You can add custom items and folders after creation.
+              {selected.size} items selected ({critical} critical). {template ? "Everything in this checklist is selected" : `Items for ${type?.name} are selected`}; add or remove any. You can add custom items and folders after creation.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {byCategory.map(({ category, items }) => {
+            {templates.length ? (
+              <Field label="Start from" htmlFor="list-source" hint={template ? "From the checklist library." : "The firm's standard list for this engagement type."} className="max-w-md">
+                <NativeSelect id="list-source" value={source} onChange={(e) => propose(e.target.value)}>
+                  <option value="">Master checklist</option>
+                  {templates.map((t) => <option key={t.id} value={t.id} disabled={!t.items.length}>{t.name} ({t.items.length} items)</option>)}
+                </NativeSelect>
+              </Field>
+            ) : null}
+            {groups.map(({ key, name: groupName, items }) => {
               const ids = items.map((i) => i.id);
               const all = ids.every((id) => selected.has(id));
               const some = ids.some((id) => selected.has(id));
               return (
-                <section key={category.id} className="rounded-lg border">
+                <section key={key} className="rounded-lg border">
                   <header className="flex items-center gap-3 border-b bg-muted/40 px-3 py-2">
                     <Checkbox
                       checked={all ? true : some ? "indeterminate" : false}
                       onCheckedChange={(v) => setSelected((s) => { const n = new Set(s); ids.forEach((id) => (v === true ? n.add(id) : n.delete(id))); return n; })}
-                      aria-label={`Select all ${category.name}`}
+                      aria-label={`Select all ${groupName}`}
                     />
-                    <span className="text-sm font-semibold">{category.name}</span>
+                    <span className="text-sm font-semibold">{groupName}</span>
                     <span className="text-xs text-muted-foreground">{ids.filter((id) => selected.has(id)).length}/{ids.length}</span>
                   </header>
                   <ul className="divide-y">
@@ -389,7 +414,7 @@ export function NewEngagementWizard({
                           <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">{m.code}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm">{m.title}</span>
-                            <span className="block text-xs text-muted-foreground">{m.default_folder}</span>
+                            <span className="block text-xs text-muted-foreground">{m.folder}</span>
                           </span>
                           {m.is_critical ? <Badge variant="danger"><ShieldAlert /> Critical</Badge> : null}
                         </label>
@@ -423,6 +448,7 @@ export function NewEngagementWizard({
                 </div>
               ))}
               {away.length ? <><dt className="text-muted-foreground">Leave clashes</dt><dd className="space-y-1">{away.map((x) => <LeaveWarning key={x.id} a={x.a} name={staff.find((s) => s.id === x.id)?.full_name} />)}</dd></> : null}
+              <dt className="text-muted-foreground">Checklist</dt><dd>{template?.name ?? "Master checklist"}</dd>
               <dt className="text-muted-foreground">Request items</dt><dd>{selected.size} ({critical} critical / pre-engagement)</dd>
               <dt className="text-muted-foreground">Default due date</dt><dd>{dueDate || "Not set"}</dd>
               <dt className="text-muted-foreground">Planned dates</dt>

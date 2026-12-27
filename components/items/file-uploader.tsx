@@ -3,7 +3,9 @@
 import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
-import { CloudUpload, Loader2 } from "lucide-react";
+import { CloudUpload, Loader2, ScanLine } from "lucide-react";
+import { ScanDialog } from "@/components/items/scan-dialog";
+import { Button } from "@/components/ui/button";
 import { confirmDocumentUpload, requestDocumentUpload } from "@/lib/actions/documents";
 import { confirmUpload, requestUpload } from "@/lib/actions/uploads";
 import type { UploadTarget } from "@/lib/storage/types";
@@ -65,6 +67,7 @@ export function FileUploader({
   sampleLineId,
   label,
   document: docTarget,
+  scanName,
 }: {
   /** Request item to upload against (not needed for engagement documents) */
   itemId?: string;
@@ -77,7 +80,10 @@ export function FileUploader({
   label?: string;
   /** Upload an engagement-level "additional document" instead of an item file */
   document?: { engagementId: string; description?: string };
+  /** Offer camera scanning; the value is the suggested file name */
+  scanName?: string;
 }) {
+  const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState<Progress[]>([]);
   const busy = progress.some((p) => p.pct < 100 && !p.error);
 
@@ -167,6 +173,10 @@ export function FileUploader({
           {allowedExtensions.map((e) => e.toUpperCase()).join(", ")} · up to {formatBytes(maxFileMb * 1024 * 1024)} each
         </p>
       </div>
+      {scanName && allowedExtensions.includes("pdf") ? (
+        <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={busy} onClick={() => setScanning(true)}><ScanLine /> Scan with camera</Button>
+      ) : null}
+      {scanning ? <ScanDialog defaultName={scanName ?? "Scan"} onClose={() => setScanning(false)} onDone={(f) => void onDrop([f])} /> : null}
       {progress.map((p) => (
         <div key={p.name} className="rounded-md border bg-card px-3 py-2 text-xs">
           <div className="flex justify-between gap-2">

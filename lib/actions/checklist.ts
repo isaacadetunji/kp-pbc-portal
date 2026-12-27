@@ -280,3 +280,44 @@ export async function importChecklist(formData: FormData): Promise<ActionResult<
     return { ok: false, error: friendlyError(e) };
   }
 }
+
+/** Adds or updates requests in a library checklist from Excel or CSV. Rows match on code. */
+export async function importTemplateItems(formData: FormData): Promise<ActionResult<ImportReport>> {
+  try {
+    const { supabase } = await checklistUser();
+    const templateId = z.string().uuid().parse(formData.get("template_id"));
+    const file = formData.get("file");
+    if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a file to upload" };
+    if (file.size > 5 * 1024 * 1024) return { ok: false, error: "Files must be under 5 MB" };
+    const rows = await parseChecklistFile(file.name, await file.arrayBuffer());
+    const { data: existing } = await supabase.from("checklist_template_items").select("code, sort_order, folder").eq("template_id", templateId);
+    const byCode = new Map((existing ?? []).map((e) => [e.code as string, e]));
+    const report: ImportReport = { total: rows.length, inserted: 0, updated: 0, skipped: [] };
+    const next = new Map<string, Record<string, unknown>>();
+    let sort = Math.max(0, ...(existing ?? []).map((e) => e.sort_order as number));
+    for (const [i, r] of rows.entries()) {
+      const code = r.code.toUpperCase(), old = byCode.get(code), priority = parsePriority(r.default_priority), fileClass = parseFileClass(r.file_class);
+      const skip = (reason: string) => report.skipped.push({ row: i + 2, code: r.code, reason });
+      if (!/^[A-Z0-9][A-Z0-9_.-]{1,30}$/.test(code)) { skip("Missing or invalid code"); continue; }
+      if (next.has(code)) { skip("This code appears twice in the file"); continue; }
+      if (r.title.length < 2 || r.title.length > 300) { skip("Title must be 2 to 300 characters"); continue; }
+      if (r.default_folder.length > 100) { skip("Folder names can be up to 100 characters"); continue; }
+      if (!priority) { skip(`Invalid priority "${r.default_priority}"`); continue; }
+      if (fileClass === "invalid") { skip(`Invalid file_class "${r.file_class}" (use permanent or current)`); continue; }
+      next.set(code, {
+        template_id: templateId, code, title: r.title, description: r.description || null, folder: r.default_folder || old?.folder || "Other requests",
+        is_critical: toBool(r.is_critical), priority, file_class: fileClass ?? "current", sort_order: Number.parseInt(r.sort_order, 10) || old?.sort_order || (sort += 10),
+      });
+    }
+    if (next.size) {
+      const { error } = await supabase.from("checklist_template_items").upsert([...next.values()], { onConflict: "template_id,code" });
+      if (error) return { ok: false, error: friendlyError(error) };
+    }
+    report.updated = [...next.keys()].filter((c) => byCode.has(c)).length;
+    report.inserted = next.size - report.updated;
+    revalidatePath("/admin/checklist/library");
+    return { ok: true, data: report };
+  } catch (e) {
+    return { ok: false, error: friendlyError(e) };
+  }
+}
