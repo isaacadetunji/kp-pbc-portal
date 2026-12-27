@@ -43,7 +43,7 @@ Make the repository **private**.
    | SUPABASE_SERVICE_ROLE_KEY | from Supabase (mark as secret) |
    | NEXT_PUBLIC_SITE_URL | https://YOUR-SITE.netlify.app |
    | NEXT_PUBLIC_FIRM_NAME | Kreston Pedabo |
-   | CLIENT_DIRECTORY_MODE | mock |
+   | CLIENT_DIRECTORY_MODE | off (until the client register is connected, then rest) |
    | STORAGE_PROVIDER | supabase |
    | SUPABASE_STORAGE_BUCKET | pbc-files |
 3. Deploy. Then put the final Netlify URL into Supabase Site URL / Redirect URLs (step 1.4) if it changed.

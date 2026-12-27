@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Plus } from "lucide-react";
+import { Download, Loader2, Plus, Upload } from "lucide-react";
 import { Field, NativeSelect } from "@/components/dashboard/fields";
 import { MatrixTable } from "@/components/dashboard/matrix-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { uploadActivities } from "@/lib/actions/activities";
 import { createClient } from "@/lib/supabase/client";
 import { JOB_PHASE, JOB_PHASE_ORDER, REVIEW_LEVEL, REVIEW_LEVEL_ORDER, type ActivityTemplate, type JobPhase, type JobSettings, type NotificationMatrix } from "@/lib/jobs";
 import type { Unit } from "@/lib/planning";
@@ -67,6 +69,22 @@ function Templates({ templates, units }: { templates: ActivityTemplate[]; units:
   const [unit, setUnit] = useState(units[0]?.id ?? "");
   const [phase, setPhase] = useState<JobPhase>("planning");
   const [title, setTitle] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  async function upload(file: File | undefined) {
+    if (!file || !confirm("Replace this unit's activity list with the file? Activities missing from it are switched off. Engagements already created keep theirs.")) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("unit_id", unit);
+    setUploading(true);
+    const res = await uploadActivities(fd);
+    setUploading(false);
+    if (!res.ok) return toast.error(res.error);
+    if (res.data.problems.length) return setProblems(res.data.problems);
+    toast.success(`${res.data.saved} activities saved, ${res.data.switchedOff} switched off`);
+    router.refresh();
+  }
   const rows = templates.filter((t) => t.unit_id === unit && t.phase === phase);
   async function run(p: PromiseLike<{ error: { message: string } | null }>, done?: string) {
     const { error } = await p;
@@ -89,7 +107,12 @@ function Templates({ templates, units }: { templates: ActivityTemplate[]; units:
         <div className="flex flex-wrap gap-2">
           {units.length > 1 ? <NativeSelect className="w-auto" aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</NativeSelect> : null}
           <NativeSelect className="w-auto" aria-label="Phase" value={phase} onChange={(e) => setPhase(e.target.value as JobPhase)}>{JOB_PHASE_ORDER.map((p) => <option key={p} value={p}>{JOB_PHASE[p]}</option>)}</NativeSelect>
+          <span className="flex-1" />
+          <Button asChild variant="outline"><a href={`/api/admin/activities?unit=${unit}`} download><Download /> Download Excel</a></Button>
+          <Button type="button" variant="outline" disabled={uploading || !unit} onClick={() => input.current?.click()}>{uploading ? <Loader2 className="animate-spin" /> : <Upload />} Upload reviewed list</Button>
+          <input ref={input} type="file" accept=".xlsx,.csv" className="hidden" aria-label="Activity list file" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
+        <p className="text-xs text-muted-foreground">Download the list, have it reviewed in Excel, then upload it here. The list that came with the portal is only a sample.</p>
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[46rem] text-sm">
             <thead><tr className="border-b bg-muted/40 text-xs text-muted-foreground"><th className="px-3 py-2 text-left font-semibold">Code</th><th className="px-2 py-2 text-left font-semibold">Activity</th><th className="px-2 py-2 text-left font-semibold">Hours</th>{REVIEW_LEVEL_ORDER.map((l) => <th key={l} className="px-2 py-2 font-semibold">{REVIEW_LEVEL[l].label}</th>)}<th className="px-2 py-2 font-semibold">On</th></tr></thead>
@@ -109,6 +132,13 @@ function Templates({ templates, units }: { templates: ActivityTemplate[]; units:
         </div>
         <form onSubmit={add} className="flex gap-2"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Add a ${JOB_PHASE[phase].toLowerCase()} activity`} aria-label="New activity title" required minLength={3} maxLength={200} /><Button type="submit" variant="outline"><Plus /> Add</Button></form>
       </CardContent>
+      <Dialog open={problems.length > 0} onOpenChange={(o) => !o && setProblems([])}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Nothing was changed</DialogTitle><DialogDescription>Fix these in the file, then upload it again.</DialogDescription></DialogHeader>
+          <ul className="max-h-64 list-disc space-y-1 overflow-y-auto pl-5 text-sm">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          <DialogFooter><Button onClick={() => setProblems([])}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
