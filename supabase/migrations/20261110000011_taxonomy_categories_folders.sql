@@ -197,12 +197,33 @@ begin
 end $$;
 
 -- 4. Drop the now-unused OLD categories (anything whose code is not one of the 7
---    new codes). Run AFTER the remap so nothing is orphaned; guarded so a
---    category that still owns an item is never removed. request_items reference
---    master_item_id, not category, so this is safe.
+--    new codes). Run AFTER the remap so nothing is orphaned.
+--
+--    request_items carries a nullable category_id FK (request_items_category_id_fkey,
+--    NO ACTION) that can still point at an OLD category on a live database, so it
+--    must be repointed BEFORE the delete or the delete fails with 23503. First move
+--    each request item to the new category of its master item; then null any that
+--    still reference an old category; finally delete, guarded against both tables.
+update public.request_items ri
+   set category_id = mi.category_id
+  from public.master_checklist_items mi
+ where ri.master_item_id = mi.id
+   and mi.category_id is not null
+   and ri.category_id is distinct from mi.category_id;
+
+update public.request_items ri
+   set category_id = null
+ where ri.category_id is not null
+   and not exists (
+     select 1 from public.master_categories mc
+      where mc.id = ri.category_id
+        and mc.code in ('PAF', 'CYAF', 'FSA', 'SPEC', 'CONF', 'COMP', 'OSR')
+   );
+
 delete from public.master_categories mc
 where mc.code not in ('PAF', 'CYAF', 'FSA', 'SPEC', 'CONF', 'COMP', 'OSR')
-  and not exists (select 1 from public.master_checklist_items mi where mi.category_id = mc.id);
+  and not exists (select 1 from public.master_checklist_items mi where mi.category_id = mc.id)
+  and not exists (select 1 from public.request_items ri where ri.category_id = mc.id);
 
 -- 5. Retire the old numbered folders from the managed palette (they were the
 --    pre-0011 seeded folders, now replaced by the categorised list above). Safe:

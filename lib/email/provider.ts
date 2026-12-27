@@ -1,5 +1,6 @@
 import "server-only";
 import net from "node:net";
+import nodemailer from "nodemailer";
 
 /**
  * E-mail provider abstraction.
@@ -9,6 +10,9 @@ import net from "node:net";
  *                          server log. If SMTP_URL is set (e.g.
  *                          smtp://localhost:54325 for the Supabase Inbucket /
  *                          Mailpit sink) it is also delivered there over plain SMTP.
+ *   EMAIL_PROVIDER=smtp    Production SMTP (Microsoft 365 / Office 365):
+ *                          SMTP_HOST (smtp.office365.com), SMTP_PORT (587),
+ *                          SMTP_SECURE (false for STARTTLS), SMTP_USER, SMTP_PASS.
  *
  * When EMAIL_PROVIDER is unset (or the legacy value "supabase"), Resend is used
  * if RESEND_API_KEY is present, otherwise "log".
@@ -23,19 +27,32 @@ export interface EmailMessage {
 }
 
 export interface EmailProvider {
-  name: "resend" | "log";
+  name: "resend" | "log" | "smtp";
   send(msg: EmailMessage): Promise<{ id: string | null }>;
 }
 
 export function emailConfig() {
   const raw = (process.env.EMAIL_PROVIDER ?? "").trim().toLowerCase();
   const resendKey = process.env.RESEND_API_KEY ?? "";
-  const provider: "resend" | "log" = raw === "resend" ? "resend" : raw === "log" ? "log" : resendKey ? "resend" : "log";
+  const smtp = {
+    host: process.env.SMTP_HOST ?? "",
+    port: Number(process.env.SMTP_PORT ?? "587"),
+    secure: (process.env.SMTP_SECURE ?? "").toLowerCase() === "true",
+    user: process.env.SMTP_USER ?? "",
+    pass: process.env.SMTP_PASS ?? "",
+  };
+  const provider: "resend" | "log" | "smtp" =
+    raw === "resend" ? "resend"
+      : raw === "smtp" ? "smtp"
+        : raw === "log" ? "log"
+          : resendKey ? "resend"
+            : "log";
   return {
     provider,
     from: process.env.EMAIL_FROM || "Kreston Pedabo Bridge <pbc@example.com>",
     replyTo: process.env.EMAIL_REPLY_TO || null,
     resendKey,
+    smtp,
     smtpUrl: process.env.SMTP_URL || null,
     cronConfigured: Boolean(process.env.CRON_SECRET),
   };
@@ -44,7 +61,38 @@ export function emailConfig() {
 export function getEmailProvider(): EmailProvider {
   const cfg = emailConfig();
   if (cfg.provider === "resend") return resendProvider(cfg.resendKey, cfg.from, cfg.replyTo);
+  if (cfg.provider === "smtp") return smtpProvider(cfg.smtp, cfg.from, cfg.replyTo);
   return logProvider(cfg.from, cfg.smtpUrl);
+}
+
+function smtpProvider(
+  smtp: { host: string; port: number; secure: boolean; user: string; pass: string },
+  from: string,
+  replyTo: string | null,
+): EmailProvider {
+  return {
+    name: "smtp",
+    async send(msg) {
+      if (!smtp.host) throw new Error("SMTP_HOST is not configured");
+      const transport = nodemailer.createTransport({
+        host: smtp.host,
+        port: smtp.port,
+        secure: smtp.secure, // false on 587 (STARTTLS, Microsoft 365); true on 465
+        requireTLS: !smtp.secure,
+        auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
+      });
+      const info = await transport.sendMail({
+        from,
+        to: msg.to,
+        subject: msg.subject,
+        html: msg.html,
+        text: msg.text,
+        ...(replyTo ? { replyTo } : {}),
+        ...(msg.key ? { headers: { "X-Entity-Ref-ID": msg.key.slice(0, 256) } } : {}),
+      });
+      return { id: info.messageId ?? null };
+    },
+  };
 }
 
 function resendProvider(apiKey: string, from: string, replyTo: string | null): EmailProvider {
