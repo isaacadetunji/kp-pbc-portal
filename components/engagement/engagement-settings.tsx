@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { MatrixTable } from "@/components/dashboard/matrix-table";
+import { mergeMatrix, type NotificationMatrix } from "@/lib/jobs";
 import { NotificationSettingsFields } from "@/components/notification-settings-fields";
 import { saveEngagementNotificationSettings } from "@/lib/actions/notification-settings";
 import { changeEngagementClient, migrateEngagementStorage } from "@/lib/actions/engagements";
@@ -217,12 +219,18 @@ export function EngagementSettings({
 function NotificationsCard({ engagementId, canManage }: { engagementId: string; canManage: boolean }) {
   const router = useRouter();
   const [value, setValue] = useState<NotificationSettings | null>(null);
+  const [matrix, setMatrix] = useState<NotificationMatrix | null>(null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    createClient()
+    const db = createClient();
+    Promise.all([
+      db.from("app_settings").select("value").eq("key", "notification_matrix").maybeSingle(),
+      db.from("engagement_notification_settings").select("role_matrix").eq("engagement_id", engagementId).maybeSingle(),
+    ]).then(([firm, own]) => { if (live) setMatrix(mergeMatrix(firm.data?.value, own.data?.role_matrix)); });
+    db
       .from("engagement_notification_settings")
       .select("*")
       .eq("engagement_id", engagementId)
@@ -242,8 +250,12 @@ function NotificationsCard({ engagementId, canManage }: { engagementId: string; 
     if (!value) return;
     setBusy(true);
     const res = await saveEngagementNotificationSettings(engagementId, value);
+    const { error } = res.ok && matrix
+      ? await createClient().from("engagement_notification_settings").update({ role_matrix: matrix }).eq("engagement_id", engagementId)
+      : { error: null };
     setBusy(false);
     if (!res.ok) return toast.error(res.error);
+    if (error) return toast.error(friendlyError(error));
     setMissing(false);
     toast.success("Notification settings saved");
     router.refresh();
@@ -262,6 +274,7 @@ function NotificationsCard({ engagementId, canManage }: { engagementId: string; 
         {value ? (
           <form onSubmit={save} className="space-y-5">
             <NotificationSettingsFields value={value} onChange={setValue} disabled={!canManage || busy} idPrefix="eng-ns" />
+            {matrix ? <div className="space-y-2"><h3 className="text-sm font-semibold">Who in the team is notified</h3><MatrixTable value={matrix} onChange={setMatrix} disabled={!canManage || busy} idPrefix="eng-mx" /></div> : null}
             {canManage ? (
               <Button type="submit" disabled={busy}>Save notification settings</Button>
             ) : (

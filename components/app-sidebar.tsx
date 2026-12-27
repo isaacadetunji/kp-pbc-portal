@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Briefcase, Building2, ClipboardList, Filter, Inbox, Layers, LayoutDashboard, Menu, NotebookTabs, Settings, Users, Bell, UserCog, UserPlus,
+  Briefcase, Building2, CalendarDays, ClipboardList, Filter, Inbox, Layers, LayoutDashboard, ListChecks, Menu, NotebookTabs, Settings, Users, Bell, UserCog, UserPlus,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { BrandLogo } from "@/components/brand-logo";
@@ -25,9 +25,11 @@ export interface NavAccess {
 
 const DASHBOARD: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/dashboard/clients", label: "Clients & allocation", icon: Building2, area: "planning" },
   { href: "/dashboard/proposals", label: "Proposals", icon: Filter, area: "proposals" },
   { href: "/dashboard/engagements", label: "Engagements", icon: Briefcase },
+  { href: "/dashboard/jobs", label: "Job allocation", icon: ListChecks },
   { href: "/dashboard/staff", label: "Staff & leave", icon: UserPlus },
   { href: "/dashboard/teams", label: "Teams", icon: Layers },
 ];

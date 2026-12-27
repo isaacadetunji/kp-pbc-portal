@@ -77,6 +77,42 @@ test.describe("dashboard", () => {
     expect(after!.name).toBe(`Agro audit FY${nextYear}`);
   });
 
+  test("an activity moves through review and can be returned", async ({ page }) => {
+    const [act] = await rest<{ id: string; engagement_id: string }[]>("job_activities?select=id,engagement_id&code=eq.PLN-05&status=eq.in_review");
+    await loginWithPassword(page, users.lead);
+    await page.getByRole("link", { name: /Preliminary analytical review/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/dashboard/jobs/${act!.engagement_id}`));
+    await expect(page.getByRole("button", { name: "Return with note" })).toBeDisabled();
+    await page.getByLabel("Note").fill("Explain the margin movement");
+    await page.getByRole("button", { name: "Return with note" }).click();
+    await expect(page.getByText("Returned to the owner")).toBeVisible();
+    await expect.poll(async () => (await rest<{ status: string }[]>(`job_activities?select=status&id=eq.${act!.id}`))[0]!.status).toBe("returned");
+  });
+
+  test("the lead allocates an activity and the days must fit the engagement", async ({ page }) => {
+    const [act] = await rest<{ id: string; engagement_id: string }[]>("job_activities?select=id,engagement_id&code=eq.PLN-05&status=eq.returned");
+    await loginWithPassword(page, users.lead);
+    await page.goto(`/dashboard/jobs/${act!.engagement_id}`);
+    await page.getByLabel("Show activities not in scope").check();
+    await page.getByRole("button", { name: "Understanding the entity and its environment" }).click();
+    await page.getByLabel("Owner").selectOption({ label: "Bayo Ogunleye" });
+    await page.getByLabel("Planned hours").fill("8");
+    await page.getByRole("button", { name: "Save allocation" }).click();
+    await expect(page.getByText("Allocation saved")).toBeVisible();
+    await expect(page.getByRole("row", { name: /PLN-03/ })).toContainText("B. Ogunleye");
+    await page.getByRole("button", { name: "Timeline view" }).click();
+    await expect(page.getByText("PLN-07 Risk assessment and response")).toBeVisible();
+  });
+
+  test("calendar and job settings render", async ({ page }) => {
+    await loginWithPassword(page, users.superAdmin);
+    await page.goto("/dashboard/calendar?scope=all");
+    await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+    await expect(page.getByText("Coming up")).toBeVisible();
+    await page.goto("/admin/settings/jobs");
+    await expect(page.getByLabel("Review window (hours)")).toHaveValue("48");
+  });
+
   test("staff add their own leave", async ({ page }) => {
     await loginWithPassword(page, users.lead);
     await page.goto("/dashboard/staff");

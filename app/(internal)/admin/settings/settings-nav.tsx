@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Briefcase, ClipboardList, KeyRound, LayoutDashboard, SlidersHorizontal } from "lucide-react";
+import { Bell, Briefcase, ClipboardList, KeyRound, LayoutDashboard, ListChecks, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/admin/settings", label: "General", icon: SlidersHorizontal, exact: true },
   { href: "/admin/settings/access", label: "Access", icon: KeyRound },
   { href: "/admin/settings/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/settings/jobs", label: "Jobs & reviews", icon: ListChecks },
   { href: "/admin/settings/engagements", label: "Engagements", icon: Briefcase },
   { href: "/admin/settings/checklist", label: "Checklist", icon: ClipboardList },
   { href: "/admin/settings/notifications", label: "Notifications", icon: Bell },
