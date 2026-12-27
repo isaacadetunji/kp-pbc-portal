@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { getPermissions, requireStaff } from "@/lib/auth";
+import { MyActivities, ReviewsDue } from "@/components/dashboard/work-lists";
+import { loadMyWork } from "@/lib/jobs-data";
 import { getUnitContext } from "@/lib/planning-data";
 import { isAtRisk, type RegisterRow } from "@/lib/planning";
 import { fmtDate, lagosToday } from "@/lib/dates";
@@ -73,6 +75,7 @@ export default async function DashboardPage() {
     supabase.from("v_engagement_register").select("id, client_name, code, status, on_hold, planned_end, report_due").not("status", "in", "(archived,completed)"),
     canPlan ? supabase.from("engagement_change_requests").select("id", { count: "exact", head: true }).eq("status", "pending") : Promise.resolve({ count: 0 }),
   ]);
+  const work = await loadMyWork();
   const mineSet = new Set(myIds);
   const atRisk = ((register as Pick<RegisterRow, "id" | "client_name" | "code" | "status" | "on_hold" | "planned_end" | "report_due">[]) ?? [])
     .filter((r) => (canPlan || mineSet.has(r.id)) && isAtRisk(r, today));
@@ -91,7 +94,7 @@ export default async function DashboardPage() {
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Active engagements" value={engagements.length} icon={Briefcase} tone="bg-accent text-primary ring-1 ring-primary/10" />
-        <Kpi label="Assigned to me, awaiting review" value={toReview.length} icon={Hourglass} tone="bg-review-soft text-review ring-1 ring-review/10" />
+        <Kpi label="Reviews due to me" value={work.reviews.length} icon={Hourglass} tone="bg-review-soft text-review ring-1 ring-review/10" />
         <Kpi label="My items overdue with client" value={overdue.length} icon={Clock} tone="bg-danger-soft text-danger ring-1 ring-danger/10" />
         <Kpi label="At risk: past the end or report date" value={atRisk.length} icon={TriangleAlert} tone="bg-warning-soft text-warning ring-1 ring-warning/10" />
       </div>
@@ -102,6 +105,16 @@ export default async function DashboardPage() {
         </div>
       ) : null}
 
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader className="flex-row items-center justify-between border-b pb-4"><CardTitle>Reviews due to me</CardTitle><Link href="/dashboard/jobs" className="text-[13px] font-medium text-primary hover:underline">Open job allocation</Link></CardHeader>
+          <CardContent className="py-1"><ReviewsDue rows={work.reviews} limit={6} /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="border-b pb-4"><CardTitle>My activities</CardTitle></CardHeader>
+          <CardContent className="py-1"><MyActivities rows={work.owned} today={today} limit={6} /></CardContent>
+        </Card>
+      </div>
       <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]">
         <Card>
           <CardHeader className="flex-row items-center justify-between border-b pb-4">
@@ -136,7 +149,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="border-b pb-4"><CardTitle>Awaiting my review</CardTitle></CardHeader>
+          <CardHeader className="border-b pb-4"><CardTitle>Client documents to review ({toReview.length})</CardTitle></CardHeader>
           <CardContent className="pt-1">
             {toReview.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">

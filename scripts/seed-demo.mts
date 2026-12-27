@@ -292,6 +292,17 @@ async function main() {
   must(await lead.rpc("issue_request_list", { p_engagement_id: engId }), "issue");
   console.log("✓ engagement issued");
 
+  /* Job allocation on the released engagement */
+  must(await lead.rpc("update_engagement_plan", { p_engagement_id: engId, p_patch: { planned_end: addDays(75) } }), "plan");
+  const acts = must(await lead.from("job_activities").select("id, code").eq("engagement_id", engId), "activities") as { id: string; code: string }[];
+  const plan = async (code: string, email: string, from: number, to: number, hours: number) =>
+    must(await lead.rpc("save_job_activity", { p_id: acts.find((a) => a.code === code)!.id, p: { is_active: true, owner_id: ids[email], starts_on: addDays(from), ends_on: addDays(to), planned_hours: hours } }), code);
+  await plan("PLN-05", "senior@demo.kp.test", -10, -8, 6);
+  await plan("PLN-06", "lead@demo.kp.test", -7, -6, 3);
+  await plan("PLN-07", "senior@demo.kp.test", 1, 4, 8);
+  await plan("EXE-01", "senior@demo.kp.test", 7, 9, 6);
+  await plan("EXE-09", "senior@demo.kp.test", 12, 18, 16);
+
   // Client activity
   const cfo = await signIn("cfo@demo.client.test");
   const cfoId = ids["cfo@demo.client.test"]!;
@@ -337,6 +348,10 @@ async function main() {
   }
   must(await lead.rpc("review_item", { p_item_id: byCode.get("REV-05")!.id, p_action: "not_applicable", p_note: "Cut-off covered by analytics this year." }), "na");
   console.log("✓ team review");
+
+  const worker = await signIn("senior@demo.kp.test");
+  must(await worker.rpc("work_job_activity", { p_id: acts.find((a) => a.code === "PLN-05")!.id, p_action: "complete", p_hours: 5.5 }), "job complete");
+  console.log("✓ job allocation");
 
   // Firm shares a sample selection and creates a sample schedule on REV-01
   const senior = await signIn("senior@demo.kp.test");

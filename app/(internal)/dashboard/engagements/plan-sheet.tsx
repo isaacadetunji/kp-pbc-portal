@@ -76,6 +76,7 @@ export function PlanSheet({ row, staff, partnerId, managerId, leadName, pending,
           <SheetTitle className="text-lg">{row.client_name}</SheetTitle>
           <SheetDescription>{row.name}. FY{row.fy}, worked in {row.work_year} Q{row.work_quarter}{row.rolled_over ? " (rolled over)" : ""}.</SheetDescription>
           <Link href={`/engagements/${row.id}`} className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">Open in Bridge <ArrowUpRight className="size-4" /></Link>
+          {visible ? <Link href={`/dashboard/jobs/${row.id}`} className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">Job allocation <ArrowUpRight className="size-4" /></Link> : null}
         </SheetHeader>
         {!visible ? <p className="p-5 text-sm text-muted-foreground">Dates, fees and review status are visible to the engagement team and planning leads.</p> : (
           <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">

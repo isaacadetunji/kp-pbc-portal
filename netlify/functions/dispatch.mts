@@ -1,5 +1,5 @@
 // Netlify scheduled function: calls the portal's notification dispatcher
-// every hour. Set CRON_SECRET in the site's environment variables (same value
+// every 30 minutes (so a 16:30 review alert goes out on time). Set CRON_SECRET in the site's environment variables (same value
 // the Next.js app uses). Netlify sets URL to the site's primary URL; SITE_URL
 // or NEXT_PUBLIC_SITE_URL override it.
 // Scheduled functions run on published deploys only.
@@ -20,4 +20,4 @@ export default async function dispatch(): Promise<Response> {
   return new Response(body, { status: res.ok ? 200 : 502 });
 }
 
-export const config = { schedule: "@hourly" };
+export const config = { schedule: "*/30 * * * *" };
