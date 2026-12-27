@@ -84,17 +84,17 @@ test.describe.serial("seniority-based lock controls", () => {
 // ---------------------------------------------------------------------------
 test.describe.serial("team lead reassignment", () => {
   let engagementId: string;
-  let lead: Profile; let manager: Profile;
+  let lead: Profile; let member: Profile;
 
   test.beforeAll(async () => {
     engagementId = (await mainEngagement()).id;
-    [lead, manager] = await Promise.all([profile(users.lead), profile(users.manager)]);
+    [lead, member] = await Promise.all([profile(users.lead), profile(users.senior)]);
   });
 
   test.afterAll(async () => {
-    // Restore the seeded hierarchy (manager seat first to satisfy single-holder).
-    await rest(`engagement_team?engagement_id=eq.${engagementId}&user_id=eq.${manager.id}`, {
-      method: "PATCH", body: JSON.stringify({ team_role: "manager" }),
+    // Restore the seeded hierarchy (vacate the lead seat first to satisfy single-holder).
+    await rest(`engagement_team?engagement_id=eq.${engagementId}&user_id=eq.${member.id}`, {
+      method: "PATCH", body: JSON.stringify({ team_role: "member" }),
     });
     await rest(`engagement_team?engagement_id=eq.${engagementId}&user_id=eq.${lead.id}`, {
       method: "PATCH", body: JSON.stringify({ team_role: "lead" }),
@@ -106,15 +106,16 @@ test.describe.serial("team lead reassignment", () => {
     await loginWithPassword(page, users.lead);
     await page.goto(`/engagements/${engagementId}?tab=team`);
     await expect(page.locator("#lead-pick")).toBeVisible();
-    // Pick the manager (Ngozi Eze) as the new team lead via the single-holder control.
+    // Pick a team member as the new lead. (Moving the sitting manager or partner
+    // out of their seat needs an admin since 0015.)
     await page.locator("#lead-pick").click();
-    await page.getByRole("option", { name: /Ngozi Eze/ }).click();
+    await page.getByRole("option", { name: /Bayo Ogunleye/ }).click();
     // The DB demotes the former lead to a plain member.
     await expect.poll(async () => {
       const rows = await rest<TeamRow[]>(`engagement_team?select=user_id,team_role&engagement_id=eq.${engagementId}&user_id=eq.${lead.id}`);
       return rows[0]?.team_role;
     }, { timeout: 15_000 }).toBe("member");
-    const newLead = await rest<TeamRow[]>(`engagement_team?select=user_id,team_role&engagement_id=eq.${engagementId}&user_id=eq.${manager.id}`);
+    const newLead = await rest<TeamRow[]>(`engagement_team?select=user_id,team_role&engagement_id=eq.${engagementId}&user_id=eq.${member.id}`);
     expect(newLead[0]?.team_role).toBe("lead");
   });
 });

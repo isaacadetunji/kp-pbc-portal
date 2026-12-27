@@ -8,6 +8,14 @@ const nextConfig: NextConfig = {
     // CSV/XLSX checklist imports go through a server action
     serverActions: { bodySizeLimit: "10mb" },
   },
+  /* The portal's two modules are /dashboard and /bridge; Bridge pages keep
+     their existing addresses so links already sent to people still work. */
+  async redirects() {
+    return [
+      { source: "/bridge", destination: "/engagements", permanent: false },
+      { source: "/bridge/:id", destination: "/engagements/:id", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

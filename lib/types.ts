@@ -114,6 +114,9 @@ export interface Engagement {
   fieldwork_started_at: string | null;
   /** True while stored files are still being relocated after a client change (0012). */
   storage_move_pending?: boolean;
+  unit_id: string;
+  /** Set when an admin locks a completed engagement (0015): nothing can change. */
+  locked_at: string | null;
   planned_start: string | null;
   documents_due: string | null;
   report_due: string | null;

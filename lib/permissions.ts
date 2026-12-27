@@ -8,7 +8,8 @@ export type AppPermission =
   | "manage_clients"
   | "manage_checklist"
   | "view_all_engagements"
-  | "create_engagements";
+  | "create_engagements"
+  | "manage_planning";
 
 export const APP_PERMISSIONS: { key: AppPermission; label: string; description: string }[] = [
   {
@@ -36,14 +37,19 @@ export const APP_PERMISSIONS: { key: AppPermission; label: string; description: 
     label: "Create engagements",
     description: "Start the new-engagement wizard and choose the engagement team.",
   },
+  {
+    key: "manage_planning",
+    label: "Dashboard planning",
+    description: "Within their own units: allocate clients, run the proposal pipeline, build teams, set staff levels, approve changes and lock engagements.",
+  },
 ];
 
 export type RolePermissions = Record<"admin" | "staff", Record<AppPermission, boolean>>;
 
 /** Same as public.default_role_permissions() */
 export const DEFAULT_ROLE_PERMISSIONS: RolePermissions = {
-  admin: { manage_users: false, manage_clients: false, manage_checklist: true, view_all_engagements: true, create_engagements: true },
-  staff: { manage_users: false, manage_clients: false, manage_checklist: false, view_all_engagements: false, create_engagements: true },
+  admin: { manage_users: false, manage_clients: false, manage_checklist: true, view_all_engagements: true, create_engagements: true, manage_planning: true },
+  staff: { manage_users: false, manage_clients: false, manage_checklist: false, view_all_engagements: false, create_engagements: true, manage_planning: false },
 };
 
 /** Merge a stored app_settings('role_permissions') value over the defaults. */
@@ -64,9 +70,9 @@ export interface Permissions extends Record<AppPermission, boolean> {
 }
 
 export function permissionsFor(role: AppRole | null | undefined, matrix: RolePermissions): Permissions {
-  const none = { manage_users: false, manage_clients: false, manage_checklist: false, view_all_engagements: false, create_engagements: false };
+  const none = { manage_users: false, manage_clients: false, manage_checklist: false, view_all_engagements: false, create_engagements: false, manage_planning: false };
   if (role === "super_admin") {
-    return { manage_users: true, manage_clients: true, manage_checklist: true, view_all_engagements: true, create_engagements: true, isSuperAdmin: true };
+    return { manage_users: true, manage_clients: true, manage_checklist: true, view_all_engagements: true, create_engagements: true, manage_planning: true, isSuperAdmin: true };
   }
   if (role === "admin" || role === "staff") return { ...matrix[role], isSuperAdmin: false };
   return { ...none, isSuperAdmin: false };

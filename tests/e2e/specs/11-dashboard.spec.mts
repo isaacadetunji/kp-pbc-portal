@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+import { loginWithPassword } from "../helpers/auth.mts";
+import { rest } from "../helpers/data.mts";
+import { users } from "../helpers/env.mts";
+
+const nextYear = new Date().getFullYear() + 1;
+
+test.describe("dashboard", () => {
+  test("planning pages render for an admin, with allocation and fees", async ({ page }) => {
+    await loginWithPassword(page, users.superAdmin);
+    for (const [path, heading] of [
+      ["/dashboard/proposals", "Proposal pipeline"], ["/dashboard/engagements", "Engagements"], ["/dashboard/staff", "Staff & leave"],
+      ["/dashboard/teams", "Teams"], ["/admin/settings/dashboard", "Settings"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+    }
+    await page.goto(`/dashboard/clients?year=${nextYear}`);
+    await expect(page.getByRole("row", { name: /Adebayo Agro Processing Ltd/ })).toContainText("₦14,800,000");
+  });
+
+  test("a team member sees no fees, allocation or pipeline", async ({ page }) => {
+    await loginWithPassword(page, users.senior);
+    await expect(page.getByRole("link", { name: "Clients & allocation" })).toHaveCount(0);
+    await page.goto("/dashboard/clients");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto("/dashboard/proposals");
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test("a prospect that is engaged becomes a client", async ({ page }) => {
+    await loginWithPassword(page, users.superAdmin);
+    await page.goto("/dashboard/proposals");
+    await page.getByLabel("Stage of Kudi Wallet Ltd").selectOption({ label: "Engaged" });
+    await expect(page.getByText(/Kudi Wallet Ltd is now a live client/)).toBeVisible();
+    await expect(page.getByRole("row", { name: /Kudi Wallet Ltd/ }).getByRole("link", { name: "Create engagement" })).toBeVisible();
+  });
+
+  test("creating from the allocation fills the team, warns about leave and blocks a duplicate", async ({ page }) => {
+    await loginWithPassword(page, users.superAdmin);
+    const make = async () => {
+      await page.goto(`/dashboard/clients?year=${nextYear}`);
+      const [client] = await rest<{ id: string }[]>("clients?select=id&name=eq.Adebayo%20Agro%20Processing%20Ltd");
+      await page.goto(`/engagements/new?client=${client!.id}&year=${nextYear}`);
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByLabel("Engagement fee (₦)")).toHaveValue("14800000");
+      await expect(page.getByLabel("Team lead (required)")).not.toHaveValue("");
+      await expect(page.getByText(/On leave/).first()).toBeVisible();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByRole("button", { name: "Create engagement" }).click();
+    };
+    await make();
+    await page.waitForURL(/\/engagements\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("heading", { level: 1, name: `Statutory Audit FY${nextYear}` })).toBeVisible();
+    await make();
+    await expect(page.getByText(/already has an engagement of this type/)).toBeVisible();
+  });
+
+  test("a lead's rename waits for an admin, who approves it", async ({ page, browser }) => {
+    const [eng] = await rest<{ id: string; code: string }[]>(`engagements?select=id,code&name=eq.Statutory%20Audit%20FY${nextYear}`);
+    await loginWithPassword(page, users.lead);
+    await page.goto("/dashboard/engagements");
+    await page.getByLabel("Period").selectOption("all");
+    await page.getByRole("row", { name: new RegExp(eng!.code) }).getByRole("button").first().click();
+    await page.getByRole("button", { name: "Rename" }).click();
+    await page.getByLabel("New name").fill(`Agro audit FY${nextYear}`);
+    await page.getByLabel("Reason").fill("Match the engagement letter");
+    await page.getByRole("button", { name: "Send for approval" }).click();
+    await expect(page.getByText("Sent to an admin for approval")).toBeVisible();
+    const admin = await (await browser.newContext()).newPage();
+    await loginWithPassword(admin, users.superAdmin);
+    await admin.goto("/dashboard/engagements?view=requests");
+    await admin.getByRole("button", { name: "Approve rename" }).click();
+    await expect(admin.getByText("Rename approved")).toBeVisible();
+    const [after] = await rest<{ name: string }[]>(`engagements?select=name&id=eq.${eng!.id}`);
+    expect(after!.name).toBe(`Agro audit FY${nextYear}`);
+  });
+
+  test("staff add their own leave", async ({ page }) => {
+    await loginWithPassword(page, users.lead);
+    await page.goto("/dashboard/staff");
+    await page.getByLabel("From").fill(`${nextYear}-08-03`);
+    await page.getByLabel("To", { exact: true }).fill(`${nextYear}-08-07`);
+    await page.getByRole("button", { name: "Add leave" }).click();
+    await expect(page.getByText(`3 Aug ${nextYear} to 7 Aug ${nextYear}, 5 days`)).toBeVisible();
+  });
+});

@@ -68,6 +68,11 @@ values ('11111111-1111-1111-1111-111111111111', 'Chioma CFO', 'cfo@client.test',
 select pg_temp.assert((select count(*) = 2 from public.client_contacts where user_id is not null),
   'client contacts auto-linked to existing users by email');
 
+-- 0015 makes partner / manager changes admin-only by default. The sections below
+-- test the role mechanics themselves, so they run with those two fields opened
+-- to the team lead; dashboard_test.sql covers the default matrix.
+update public.app_settings set value = value || '{"partner":"lead","manager":"lead"}' where key = 'engagement_field_permissions';
+
 -- create engagement as lead -------------------------------------------------------
 select pg_temp.act_as('lead@kp.test');
 select set_config('test.eng', public.create_engagement(
@@ -755,6 +760,9 @@ select pg_temp.expect_error($$insert into public.engagement_team (engagement_id,
   values (current_setting('test.a_eng')::uuid, (select id from public.profiles where email = 'outsider@kp.test'), 'lead')$$,
   'engagement_team_one_lead_uq', 'exactly one lead per engagement (unique index)');
 select pg_temp.act_as('manager@kp.test');
+select pg_temp.as_super();
+update public.app_settings set value = value || '{"partner":"admin"}' where key = 'engagement_field_permissions';
+select pg_temp.act_as('manager@kp.test');
 select pg_temp.expect_error($$insert into public.engagement_team (engagement_id, user_id, team_role)
   values (current_setting('test.a_eng')::uuid, (select id from public.profiles where email = 'outsider@kp.test'), 'partner')$$,
   'row-level security', 'a manager cannot add a partner');
@@ -762,6 +770,9 @@ delete from public.engagement_team where engagement_id = current_setting('test.a
   and user_id = (select id from public.profiles where email = 'partner@kp.test');
 select pg_temp.assert((select count(*) = 1 from public.engagement_team where engagement_id = current_setting('test.a_eng')::uuid
   and team_role::text = 'partner'), 'a manager cannot remove a partner');
+select pg_temp.as_super();
+update public.app_settings set value = value || '{"partner":"lead"}' where key = 'engagement_field_permissions';
+select pg_temp.act_as('manager@kp.test');
 select pg_temp.act_as('member@kp.test');
 select pg_temp.expect_error($$select public.set_engagement_lead(current_setting('test.a_eng')::uuid, auth.uid())$$,
   'only a partner, the team lead or a manager', 'a team member cannot change the lead');
@@ -1013,7 +1024,7 @@ update public.app_settings set value = to_jsonb('{PREFIX}-{SEQ5}'::text) where k
 update public.engagement_types set is_active = false where code = 'IA';
 select pg_temp.act_as('lead@kp.test');
 select set_config('test.a_code2', public.create_engagement('11111111-1111-1111-1111-111111111111',
-  (select id from public.engagement_types where code = 'SA'), 'No year', null, '2026-12-31', auth.uid(), '{}'::uuid[])::text, false);
+  (select id from public.engagement_types where code = 'SA'), 'No year', null, '2031-12-31', auth.uid(), '{}'::uuid[])::text, false);
 select pg_temp.assert((select code = 'SA-00001' from public.engagements where id = current_setting('test.a_code2')::uuid),
   'a format without a year uses its own sequence');
 select pg_temp.expect_error($$select public.create_engagement('11111111-1111-1111-1111-111111111111',
@@ -1195,7 +1206,7 @@ update public.app_settings set value = '{"client_reminder_time": "not a time"}' 
 select pg_temp.act_as('lead@kp.test');
 select set_config('test.eng7', public.create_engagement(
   '11111111-1111-1111-1111-111111111111', (select id from public.engagement_types where code = 'AD'),
-  'Bad defaults', null, '2028-12-31', (select id from public.profiles where email = 'lead@kp.test'), '{}'::uuid[])::text, false);
+  'Bad defaults', null, '2041-12-31', (select id from public.profiles where email = 'lead@kp.test'), '{}'::uuid[])::text, false);
 select pg_temp.assert((select client_reminder_time = '17:00' from public.engagement_notification_settings
   where engagement_id = current_setting('test.eng7')::uuid), 'malformed defaults never block engagement creation');
 select pg_temp.as_super();
@@ -1333,7 +1344,7 @@ select pg_temp.act_as('lead@kp.test');
 select set_config('test.eng5', public.create_engagement(
   '11111111-1111-1111-1111-111111111111',
   (select id from public.engagement_types where code = 'SA'),
-  'Roles and locking FY2026', '2026-01-01', '2026-12-31',
+  'Roles and locking FY2035', '2035-01-01', '2035-12-31',
   (select id from public.profiles where email = 'lead@kp.test'),
   array(select mi.id from public.master_checklist_items mi
         join public.master_item_engagement_types x on x.master_item_id = mi.id
@@ -1423,7 +1434,7 @@ select pg_temp.act_as('lead@kp.test');
 select set_config('test.eng6', public.create_engagement(
   '11111111-1111-1111-1111-111111111111',
   (select id from public.engagement_types where code = 'SA'),
-  'No files to move FY2026', null, '2026-12-31',
+  'No files to move FY2036', null, '2036-12-31',
   (select id from public.profiles where email = 'lead@kp.test'),
   array(select id from public.master_checklist_items where code = 'GEN-01'))::text, false);
 select public.change_engagement_client(current_setting('test.eng6')::uuid, '22222222-2222-2222-2222-222222222222');

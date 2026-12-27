@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Briefcase, Building2, ClipboardList, LayoutDashboard, Menu, Settings, Users, Bell, UserCog,
+  Briefcase, Building2, ClipboardList, Filter, Inbox, Layers, LayoutDashboard, Menu, NotebookTabs, Settings, Users, Bell, UserCog, UserPlus,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { BrandLogo } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean; area?: keyof NavAccess };
 
 /** Which admin areas the user may open (from Settings > Access; Settings itself is Super admin only). */
 export interface NavAccess {
@@ -17,16 +17,27 @@ export interface NavAccess {
   clients: boolean;
   checklist: boolean;
   settings: boolean;
+  /** Clients & allocation (fees): planning admins, partners and managers */
+  planning: boolean;
+  /** Proposal pipeline: as above, or people with a prospect allocated to them */
+  proposals: boolean;
 }
 
-const MAIN: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/engagements", label: "Engagements", icon: Briefcase },
+const DASHBOARD: NavItem[] = [
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/clients", label: "Clients & allocation", icon: Building2, area: "planning" },
+  { href: "/dashboard/proposals", label: "Proposals", icon: Filter, area: "proposals" },
+  { href: "/dashboard/engagements", label: "Engagements", icon: Briefcase },
+  { href: "/dashboard/staff", label: "Staff & leave", icon: UserPlus },
+  { href: "/dashboard/teams", label: "Teams", icon: Layers },
+];
+const BRIDGE: NavItem[] = [
+  { href: "/engagements", label: "Client workspace", icon: Inbox },
   { href: "/notifications", label: "Notifications", icon: Bell },
 ];
 const ADMIN: (NavItem & { area: keyof NavAccess })[] = [
   { href: "/admin/users", label: "Users & access", icon: Users, area: "users" },
-  { href: "/admin/clients", label: "Clients", icon: Building2, area: "clients" },
+  { href: "/admin/clients", label: "Client records", icon: NotebookTabs, area: "clients" },
   { href: "/admin/checklist", label: "Master checklist", icon: ClipboardList, area: "checklist" },
   { href: "/admin/settings", label: "Settings", icon: Settings, area: "settings" },
 ];
@@ -34,8 +45,9 @@ const ADMIN: (NavItem & { area: keyof NavAccess })[] = [
 function NavLinks({ access, onNavigate }: { access: NavAccess; onNavigate?: () => void }) {
   const admin = ADMIN.filter((a) => access[a.area]);
   const path = usePathname();
+  const heading = "mb-1 px-3 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase";
   const link = (n: NavItem) => {
-    const active = path === n.href || path.startsWith(`${n.href}/`);
+    const active = path === n.href || (!n.exact && path.startsWith(`${n.href}/`));
     return (
       <Link
         key={n.href}
@@ -54,11 +66,14 @@ function NavLinks({ access, onNavigate }: { access: NavAccess; onNavigate?: () =
     );
   };
   return (
-    <nav className="flex flex-1 flex-col gap-1 px-3">
-      {MAIN.map(link)}
+    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
+      <div className={heading}>Dashboard</div>
+      {DASHBOARD.filter((n) => !n.area || access[n.area]).map(link)}
+      <div className={cn(heading, "mt-5")}>Bridge</div>
+      {BRIDGE.map(link)}
       {admin.length ? (
         <>
-          <div className="mt-6 mb-1 px-3 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase">Administration</div>
+          <div className={cn(heading, "mt-5")}>Administration</div>
           {admin.map(link)}
         </>
       ) : null}

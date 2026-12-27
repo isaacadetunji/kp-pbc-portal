@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Lock } from "lucide-react";
 import { AdditionalDocuments } from "@/components/engagement/additional-documents";
 import { AttachmentsPanel } from "@/components/engagement/attachments-panel";
 import { EngagementCalendar } from "@/components/engagement/engagement-calendar";
@@ -11,6 +12,7 @@ import { RequestList, type MasterOption } from "@/components/engagement/request-
 import { StageActions } from "@/components/engagement/stage-actions";
 import { TeamAccess } from "@/components/engagement/team-access";
 import { loadAttachments, publicAttachment } from "@/lib/attachments";
+import { Alert } from "@/components/ui/alert";
 import { getPermissions, requireStaff } from "@/lib/auth";
 import { engagementMilestones, loadEngagement, loadClientUsers, type ClientAccessRow } from "@/lib/engagement-data";
 import { getUploadSettings } from "@/lib/settings";
@@ -220,6 +222,7 @@ export default async function EngagementPage({
           />
         }
       />
+      {engagement.locked_at ? <Alert variant="info"><Lock /><div>This engagement is locked. Files can be opened and downloaded, but nothing can change until an admin unlocks it in the Dashboard.</div></Alert> : null}
       <div className="pt-2">{content}</div>
     </div>
   );

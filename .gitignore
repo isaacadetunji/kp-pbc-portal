@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.netlify/
+*.tsbuildinfo
+.env
+.env.local
+.env.local.e2e-backup
+tests/e2e/node_modules/
+tests/e2e/report/
+.DS_Store

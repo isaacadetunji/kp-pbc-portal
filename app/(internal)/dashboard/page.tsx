@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Briefcase, CheckCircle2, Clock, Hourglass, MessageSquareWarning, Plus } from "lucide-react";
+import { ArrowRight, Briefcase, CheckCircle2, Clock, Hourglass, Plus, TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { EngagementStatusBadge, ItemStatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { getPermissions, requireStaff } from "@/lib/auth";
+import { getUnitContext } from "@/lib/planning-data";
+import { isAtRisk, type RegisterRow } from "@/lib/planning";
 import { fmtDate, lagosToday } from "@/lib/dates";
 import type { EngagementProgress, EngagementStatus, ItemStatus } from "@/lib/types";
 import { progressTextClass } from "@/lib/progress";
@@ -66,25 +68,39 @@ export default async function DashboardPage() {
     : { data: [] };
   const progress = new Map(((prog as EngagementProgress[]) ?? []).map((p) => [p.engagement_id, p]));
   const engagements = (engs as unknown as Eng[]) ?? [];
+  const { unit, canPlan } = await getUnitContext();
+  const [{ data: register }, { count: approvals }] = await Promise.all([
+    supabase.from("v_engagement_register").select("id, client_name, code, status, on_hold, planned_end, report_due").not("status", "in", "(archived,completed)"),
+    canPlan ? supabase.from("engagement_change_requests").select("id", { count: "exact", head: true }).eq("status", "pending") : Promise.resolve({ count: 0 }),
+  ]);
+  const mineSet = new Set(myIds);
+  const atRisk = ((register as Pick<RegisterRow, "id" | "client_name" | "code" | "status" | "on_hold" | "planned_end" | "report_due">[]) ?? [])
+    .filter((r) => (canPlan || mineSet.has(r.id)) && isAtRisk(r, today));
+  const half = `${today.slice(0, 4)} H${Number(today.slice(5, 7)) <= 6 ? 1 : 2}`;
   const engName = new Map(engagements.map((e) => [e.id, e.clients?.name ?? e.name]));
   const items = (mine as unknown as Item[]) ?? [];
   const toReview = items.filter((i) => i.status === "submitted" || i.status === "under_review");
   const overdue = items.filter((i) => (i.status === "requested" || i.status === "queried") && i.due_date && i.due_date < today);
-  const queried = items.filter((i) => i.status === "queried");
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={`Good day, ${profile.full_name.split(" ")[0] || "there"}`}
-        description="Your engagements and the items waiting on you."
-        actions={perms.create_engagements ? <Button asChild><Link href="/engagements/new"><Plus /> New engagement</Link></Button> : null}
+        description={[fmtDate(today, "EEEE, d MMMM yyyy"), unit ? `${unit.name} unit` : null, half].filter(Boolean).join(", ")}
+        actions={perms.create_engagements ? <Button asChild><Link href="/engagements/new"><Plus /> Create engagement</Link></Button> : null}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Active engagements" value={engagements.length} icon={Briefcase} tone="bg-accent text-primary ring-1 ring-primary/10" />
         <Kpi label="Assigned to me, awaiting review" value={toReview.length} icon={Hourglass} tone="bg-review-soft text-review ring-1 ring-review/10" />
         <Kpi label="My items overdue with client" value={overdue.length} icon={Clock} tone="bg-danger-soft text-danger ring-1 ring-danger/10" />
-        <Kpi label="My items queried" value={queried.length} icon={MessageSquareWarning} tone="bg-warning-soft text-warning ring-1 ring-warning/10" />
+        <Kpi label="At risk: past the end or report date" value={atRisk.length} icon={TriangleAlert} tone="bg-warning-soft text-warning ring-1 ring-warning/10" />
       </div>
+      {approvals || atRisk.length ? (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-warning/25 bg-warning-soft px-5 py-3 text-sm text-warning">
+          {approvals ? <Link href="/dashboard/engagements?view=requests" className="font-semibold hover:underline">{approvals} change{approvals === 1 ? "" : "s"} waiting for your approval</Link> : null}
+          {atRisk.length ? <span>Behind its date: {atRisk.slice(0, 3).map((r, i) => <span key={r.id}>{i ? ", " : ""}<Link href={`/engagements/${r.id}`} className="font-semibold hover:underline">{r.client_name} ({r.code})</Link></span>)}{atRisk.length > 3 ? ` and ${atRisk.length - 3} more` : ""}</span> : null}
+        </div>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]">
         <Card>

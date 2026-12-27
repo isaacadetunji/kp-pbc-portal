@@ -1,21 +1,27 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { requirePermission } from "@/lib/auth";
-import type { Client, ClientContact, EngagementType, MasterCategory, MasterItem, Person } from "@/lib/types";
-import { NewEngagementWizard } from "./wizard";
+import { getUnitContext, loadUnitStaff } from "@/lib/planning-data";
+import type { ReusableTeam } from "@/lib/planning";
+import type { Client, ClientContact, EngagementType, MasterCategory, MasterItem } from "@/lib/types";
+import { NewEngagementWizard, type WizardAllocation } from "./wizard";
 
 export const metadata: Metadata = { title: "New engagement" };
 
-export default async function NewEngagementPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
+export default async function NewEngagementPage({ searchParams }: { searchParams: Promise<{ client?: string; year?: string }> }) {
   const { supabase, profile } = await requirePermission("create_engagements");
-  const { client } = await searchParams;
-  const [clients, contacts, types, staff, cats, items] = await Promise.all([
+  const { client, year } = await searchParams;
+  const { unit } = await getUnitContext();
+  if (!unit) return <PageHeader title="New engagement" description="You have not been added to a unit yet. Ask an admin to add you." />;
+  const [clients, contacts, types, staff, cats, items, teams, allocations] = await Promise.all([
     supabase.from("clients").select("*").eq("is_active", true).order("name"),
     supabase.from("client_contacts").select("*").order("is_primary", { ascending: false }),
-    supabase.from("engagement_types").select("*").eq("is_active", true).order("sort_order"),
-    supabase.from("profiles").select("id, full_name, email, app_role, job_title").in("app_role", ["super_admin", "admin", "staff"]).eq("is_active", true).order("full_name"),
+    supabase.from("engagement_types").select("*").eq("is_active", true).eq("unit_id", unit.id).order("sort_order"),
+    loadUnitStaff(unit.id),
     supabase.from("master_categories").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("master_checklist_items").select("*, master_item_engagement_types(engagement_type_id)").eq("is_active", true).order("sort_order"),
+    supabase.from("teams").select("id, name, lead_id, member_ids, is_active").eq("unit_id", unit.id).eq("is_active", true).order("name"),
+    supabase.from("client_allocations").select("client_id, year, partner_id, manager_id, lead_id, member_ids, fee, starts_on, ends_on").eq("unit_id", unit.id),
   ]);
   return (
     <div className="space-y-6">
@@ -26,7 +32,11 @@ export default async function NewEngagementPage({ searchParams }: { searchParams
         clients={(clients.data as Client[]) ?? []}
         contacts={(contacts.data as ClientContact[]) ?? []}
         types={(types.data as EngagementType[]) ?? []}
-        staff={(staff.data as Person[]) ?? []}
+        staff={staff}
+        unitId={unit.id}
+        initialYear={Number(year) || undefined}
+        teams={(teams.data as ReusableTeam[]) ?? []}
+        allocations={(allocations.data as WizardAllocation[]) ?? []}
         categories={(cats.data as MasterCategory[]) ?? []}
         masterItems={(items.data as MasterItem[]) ?? []}
       />

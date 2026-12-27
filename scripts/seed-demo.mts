@@ -195,6 +195,30 @@ async function main() {
   }
   console.log("✓ client");
 
+  /* Dashboard: levels, a team, leave, this year's allocation and prospects */
+  for (const [email, level] of [["partner@demo.kp.test", "partner"], ["manager@demo.kp.test", "manager"], ["lead@demo.kp.test", "team_lead"], ["senior@demo.kp.test", "team_member"], ["super@demo.kp.test", "partner"]] as const) {
+    must(await admin.from("profiles").update({ staff_level: level }).eq("id", ids[email]).select("id").single(), "level");
+  }
+  const unitId = must(await admin.from("units").select("id").eq("code", "AUD").single(), "unit").id as string;
+  const { count: teamCount } = await admin.from("teams").select("id", { count: "exact", head: true });
+  if (!teamCount) {
+    must(await admin.from("teams").insert({ unit_id: unitId, name: "Team Olumide", lead_id: ids["lead@demo.kp.test"], member_ids: [ids["senior@demo.kp.test"]] }).select("id"), "team");
+    must(await admin.from("staff_leave").insert({ user_id: ids["senior@demo.kp.test"], starts_on: addDays(20), ends_on: addDays(24) }).select("id"), "leave");
+    const stages = must(await admin.from("proposal_stages").select("id, name").order("sort_order"), "stages") ?? [];
+    const industries = must(await admin.from("industries").select("id, name"), "industries") ?? [];
+    const ind = (n: string) => industries.find((i) => i.name === n)?.id ?? null;
+    must(await admin.from("proposals").insert([
+      { unit_id: unitId, entity_name: "Lekki Coastal Logistics Ltd", stage_id: stages[0]!.id, industry_id: ind("Transportation"), manager_id: ids["manager@demo.kp.test"], target_fee: 22000000, referral: "Partner network" },
+      { unit_id: unitId, entity_name: "Kudi Wallet Ltd", stage_id: stages[1]!.id, industry_id: ind("Fintech"), manager_id: ids["manager@demo.kp.test"], target_fee: 34000000, referral: "Website enquiry" },
+    ]).select("id"), "proposals");
+    const planner = await signIn("super@demo.kp.test");
+    must(await planner.rpc("save_client_allocation", { p_client_id: siblings[0]!.id, p_unit_id: unitId, p_year: new Date().getFullYear() + 1, p: {
+      partner_id: ids["partner@demo.kp.test"], manager_id: ids["manager@demo.kp.test"], lead_id: ids["lead@demo.kp.test"], member_ids: [ids["senior@demo.kp.test"]],
+      fee: 14800000, quarter: 1, starts_on: addDays(14), ends_on: addDays(60), industry_id: ind("Agriculture"), has_foreign_affiliate: true, affiliate_location: "Mauritius",
+    } }), "allocation");
+  }
+  console.log("✓ dashboard");
+
   const { count } = await admin.from("engagements").select("id", { count: "exact", head: true }).eq("client_id", client.id);
   if (count && count > 0) {
     console.log("• demo engagement already exists; skipping");

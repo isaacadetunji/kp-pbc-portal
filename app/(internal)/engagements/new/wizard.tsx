@@ -1,20 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Building2, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Loader2, Search, ShieldAlert, UserCheck } from "lucide-react";
+import { Building2, Check, ChevronLeft, ChevronRight, Loader2, Search, ShieldAlert, UserCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Field, LeaveWarning, MemberPicker, NativeSelect, PersonSelect } from "@/components/dashboard/fields";
+import { useAvailability } from "@/components/dashboard/use-availability";
+import { fmtMoney, type ReusableTeam, type StaffPerson } from "@/lib/planning";
 import { createClient } from "@/lib/supabase/client";
-import { MONTHS, TEAM_ROLE } from "@/lib/constants";
-import type { Client, ClientContact, EngagementType, MasterCategory, MasterItem, Person, TeamRole } from "@/lib/types";
+import { MONTHS } from "@/lib/constants";
+import type { Client, ClientContact, EngagementType, MasterCategory, MasterItem } from "@/lib/types";
 import { cn, friendlyError } from "@/lib/utils";
 
 const STEPS = ["Client", "Scope & team", "Request list", "Review"];
@@ -25,79 +27,29 @@ function isoDate(y: number, m: number, d: number) {
 }
 
 /** Most recent year end on or before today; start = day after previous year end. */
-function defaultPeriod(c: Client | undefined) {
+function defaultPeriod(c: Client | undefined, forYear?: number) {
   const m = c?.year_end_month ?? 12;
   const d = c?.year_end_day ?? 31;
   const now = new Date();
   let y = now.getFullYear();
-  if (isoDate(y, m, d) > now.toISOString().slice(0, 10)) y -= 1;
+  if (forYear) y = forYear;
+  else if (isoDate(y, m, d) > now.toISOString().slice(0, 10)) y -= 1;
   const end = isoDate(y, m, d);
   const prev = new Date(`${isoDate(y - 1, m, d)}T00:00:00Z`);
   prev.setUTCDate(prev.getUTCDate() + 1);
   return { start: prev.toISOString().slice(0, 10), end };
 }
 
-type PickRole = "partner" | "manager" | "member";
-
-/** Multi-select of firm users for one team role (shows job titles). */
-function StaffPicker({
-  id, label, help, staff, value, taken, onChange,
-}: {
-  id: string; label: string; help?: string; staff: Person[]; value: string[];
-  /** Users already chosen for another role (shown with that role, not selectable) */
-  taken: Map<string, string>;
-  onChange: (ids: string[]) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const names = value.map((v) => staff.find((s) => s.id === v)?.full_name ?? "").filter(Boolean);
-  const list = staff.filter((s) => !q || `${s.full_name} ${s.email} ${s.job_title ?? ""}`.toLowerCase().includes(q.toLowerCase()));
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button id={id} type="button" variant="outline" className="h-auto min-h-9 w-full justify-between py-1.5 font-normal" aria-describedby={help ? `${id}-help` : undefined}>
-            <span className="truncate text-left">{names.length ? names.join(", ") : <span className="text-muted-foreground">Nobody</span>}</span>
-            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] space-y-2 p-2">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" aria-label={`Search ${label}`} className="h-8" />
-          <ul className="max-h-72 space-y-0.5 overflow-y-auto">
-            {list.map((s) => {
-              const other = taken.get(s.id);
-              const checked = value.includes(s.id);
-              return (
-                <li key={s.id}>
-                  <label className={cn("flex items-center gap-2 rounded-md px-1.5 py-1.5 text-sm", other ? "opacity-60" : "cursor-pointer hover:bg-muted/60")}>
-                    <Checkbox
-                      checked={checked}
-                      disabled={Boolean(other)}
-                      onCheckedChange={(v) => onChange(v === true ? [...value, s.id] : value.filter((x) => x !== s.id))}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{s.full_name || s.email}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{[s.job_title, other ? `already ${other}` : null].filter(Boolean).join(" · ") || s.email}</span>
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-            {list.length === 0 ? <li className="p-2 text-sm text-muted-foreground">No one matches.</li> : null}
-          </ul>
-        </PopoverContent>
-      </Popover>
-      {help ? <p id={`${id}-help`} className="text-xs text-muted-foreground">{help}</p> : null}
-    </div>
-  );
+export interface WizardAllocation {
+  client_id: string; year: number; partner_id: string | null; manager_id: string | null; lead_id: string | null; member_ids: string[];
+  fee: number | null; starts_on: string | null; ends_on: string | null;
 }
 
 export function NewEngagementWizard({
-  me, initialClientId, clients, contacts, types, staff, categories, masterItems,
+  me, initialClientId, initialYear, unitId, teams, allocations, clients, contacts, types, staff, categories, masterItems,
 }: {
-  me: string; initialClientId?: string; clients: Client[]; contacts: ClientContact[]; types: EngagementType[];
-  staff: Person[]; categories: MasterCategory[]; masterItems: MasterItem[];
+  me: string; initialClientId?: string; initialYear?: number; unitId: string; teams: ReusableTeam[]; allocations: WizardAllocation[]; clients: Client[]; contacts: ClientContact[]; types: EngagementType[];
+  staff: StaffPerson[]; categories: MasterCategory[]; masterItems: MasterItem[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -106,24 +58,23 @@ export function NewEngagementWizard({
   const [typeId, setTypeId] = useState(types[0]?.id ?? "");
   const client = clients.find((c) => c.id === clientId);
   const type = types.find((t) => t.id === typeId);
-  const period = defaultPeriod(client);
+  const period = defaultPeriod(client, initialYear);
   const [start, setStart] = useState(period.start);
   const [end, setEnd] = useState(period.end);
   const [name, setName] = useState("");
   // The creator is not made lead or added to the team automatically.
   const [leadId, setLeadId] = useState("");
   const [dueDate, setDueDate] = useState("");
-  const [team, setTeam] = useState<{ user_id: string; team_role: PickRole }[]>([]);
-  const roleIds = (r: PickRole) => team.filter((t) => t.team_role === r).map((t) => t.user_id);
-  const setRole = (r: PickRole, ids: string[]) =>
-    setTeam((all) => [...all.filter((t) => t.team_role !== r), ...ids.filter((id) => id !== leadId).map((user_id) => ({ user_id, team_role: r }))]);
-  const takenFor = (r: PickRole) => {
-    const m = new Map<string, string>();
-    if (leadId) m.set(leadId, TEAM_ROLE.lead.toLowerCase());
-    team.filter((t) => t.team_role !== r).forEach((t) => m.set(t.user_id, TEAM_ROLE[t.team_role as TeamRole].toLowerCase()));
-    return m;
-  };
-  const meOnTeam = leadId === me || team.some((t) => t.user_id === me);
+  const [partnerId, setPartnerId] = useState("");
+  const [managerId, setManagerId] = useState("");
+  const [eqcrId, setEqcrId] = useState("");
+  const [members, setMembers] = useState<string[]>([]);
+  const [fee, setFee] = useState("");
+  const [plannedEnd, setPlannedEnd] = useState("");
+  const seats = [partnerId, managerId, leadId].filter(Boolean);
+  const taken = (own: string, ...more: string[]) => [...seats, ...more].filter((x) => x && x !== own);
+  const memberIds = members.filter((m) => !seats.includes(m) && m !== eqcrId);
+  const meOnTeam = seats.includes(me) || memberIds.includes(me);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [proposedFor, setProposedFor] = useState<string | null>(null);
@@ -133,6 +84,22 @@ export function NewEngagementWizard({
   // Client access: every contact with a portal account is ticked by default
   const portalUsers = (cid?: string) => contacts.filter((c) => c.client_id === cid && c.user_id).map((c) => c.id);
   const [access, setAccess] = useState<Set<string>>(() => new Set(portalUsers(initialClientId)));
+  const availability = useAvailability(unitId, plannedStart, plannedEnd);
+  /* Allocation for this client and financial year fills the form once. */
+  const allocation = allocations.find((x) => x.client_id === clientId && String(x.year) === end.slice(0, 4));
+  const allocationKey = allocation ? `${allocation.client_id}-${allocation.year}` : "";
+  useEffect(() => {
+    if (!allocation) return;
+    setPartnerId(allocation.partner_id ?? "");
+    setManagerId(allocation.manager_id ?? "");
+    setLeadId(allocation.lead_id ?? "");
+    setMembers(allocation.member_ids);
+    setFee(allocation.fee ? String(allocation.fee) : "");
+    setPlannedStart(allocation.starts_on ?? "");
+    setPlannedEnd(allocation.ends_on ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allocationKey]);
+  const away = [...seats, ...memberIds].map((id) => ({ id, a: availability.get(id) })).filter((x) => x.a?.leave_from);
 
   const filteredClients = useMemo(() => {
     const n = clientQ.trim().toLowerCase();
@@ -151,10 +118,12 @@ export function NewEngagementWizard({
     [categories, masterItems],
   );
 
+  const defaultName = `${type?.name ?? ""} FY${end.slice(0, 4)}`;
+
   function pickClient(c: Client) {
     if (c.id !== clientId) setAccess(new Set(portalUsers(c.id)));
     setClientId(c.id);
-    const p = defaultPeriod(c);
+    const p = defaultPeriod(c, initialYear);
     setStart(p.start);
     setEnd(p.end);
   }
@@ -171,20 +140,18 @@ export function NewEngagementWizard({
   async function create() {
     if (!client || !type) return;
     setBusy(true);
-    const { data, error } = await createClient().rpc("create_engagement", {
-      p_client_id: client.id,
-      p_engagement_type_id: type.id,
-      p_name: name.trim() || `${type.name} — FY${end.slice(0, 4)}`,
-      p_period_start: start || null,
-      p_period_end: end,
-      p_lead_id: leadId,
-      p_master_item_ids: [...selected],
-      p_default_due_date: dueDate || null,
-      p_team: team,
-      p_planned_start: plannedStart || null,
-      p_documents_due: docsDue || null,
-      p_report_due: reportDue || null,
-      p_client_contact_ids: [...access],
+    const { data, error } = await createClient().rpc("create_dashboard_engagement", {
+      p: {
+        client_id: client.id, engagement_type_id: type.id, name: name.trim() || defaultName, period_start: start, period_end: end,
+        lead_id: leadId, eqcr_id: eqcrId, master_item_ids: [...selected], default_due_date: dueDate,
+        team: [
+          ...(partnerId ? [{ user_id: partnerId, team_role: "partner" }] : []),
+          ...(managerId ? [{ user_id: managerId, team_role: "manager" }] : []),
+          ...memberIds.map((user_id) => ({ user_id, team_role: "member" })),
+        ],
+        planned_start: plannedStart, planned_end: plannedEnd, documents_due: docsDue, report_due: reportDue, fee,
+        client_contact_ids: [...access],
+      },
     });
     if (error) {
       setBusy(false);
@@ -199,7 +166,7 @@ export function NewEngagementWizard({
   }
 
   const clientContacts = contacts.filter((c) => c.client_id === clientId);
-  const datesInvalid = Boolean(docsDue && reportDue && reportDue < docsDue);
+  const datesInvalid = Boolean((docsDue && reportDue && reportDue < docsDue) || (plannedStart && plannedEnd && plannedEnd < plannedStart));
   const critical = masterItems.filter((m) => selected.has(m.id) && m.is_critical).length;
 
   return (
@@ -254,15 +221,15 @@ export function NewEngagementWizard({
               {client ? (
                 <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
                   <dt className="text-muted-foreground">Name</dt><dd className="font-medium">{client.name}</dd>
-                  <dt className="text-muted-foreground">RC number</dt><dd>{client.rc_number ?? "—"}</dd>
-                  <dt className="text-muted-foreground">TIN</dt><dd>{client.tin ?? "—"}</dd>
-                  <dt className="text-muted-foreground">Industry</dt><dd>{client.industry ?? "—"}</dd>
-                  <dt className="text-muted-foreground">Nature of business</dt><dd>{client.nature_of_business ?? "—"}</dd>
-                  <dt className="text-muted-foreground">Address</dt><dd>{client.address ?? "—"}</dd>
-                  <dt className="text-muted-foreground">Year end</dt><dd>{client.year_end_month ? `${client.year_end_day} ${MONTHS[client.year_end_month - 1]}` : "—"}</dd>
+                  <dt className="text-muted-foreground">RC number</dt><dd>{client.rc_number ?? "Not set"}</dd>
+                  <dt className="text-muted-foreground">TIN</dt><dd>{client.tin ?? "Not set"}</dd>
+                  <dt className="text-muted-foreground">Industry</dt><dd>{client.industry ?? "Not set"}</dd>
+                  <dt className="text-muted-foreground">Nature of business</dt><dd>{client.nature_of_business ?? "Not set"}</dd>
+                  <dt className="text-muted-foreground">Address</dt><dd>{client.address ?? "Not set"}</dd>
+                  <dt className="text-muted-foreground">Year end</dt><dd>{client.year_end_month ? `${client.year_end_day} ${MONTHS[client.year_end_month - 1]}` : "Not set"}</dd>
                   <dt className="text-muted-foreground">Contacts</dt>
                   <dd className="space-y-1">
-                    {clientContacts.length === 0 ? "—" : clientContacts.map((c) => (
+                    {clientContacts.length === 0 ? "Not set" : clientContacts.map((c) => (
                       <div key={c.id}>{c.full_name}{c.position ? `, ${c.position}` : ""} <span className="text-muted-foreground">({c.email})</span></div>
                     ))}
                   </dd>
@@ -291,49 +258,36 @@ export function NewEngagementWizard({
             </div>
             <div className="space-y-2">
               <Label htmlFor="nm">Engagement name</Label>
-              <Input id="nm" value={name} onChange={(e) => setName(e.target.value)} placeholder={`${type?.name ?? ""} — FY${end.slice(0, 4)}`} />
+              <Input id="nm" value={name} onChange={(e) => setName(e.target.value)} placeholder={defaultName} maxLength={160} />
+              <p className="text-xs text-muted-foreground">The name is locked once created. Changing it later needs admin approval.</p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ps">Period start</Label>
+              <Label htmlFor="ps">Financial year start</Label>
               <Input id="ps" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="pe">Period end</Label>
+              <Label htmlFor="pe">Year end</Label>
               <Input id="pe" type="date" value={end} onChange={(e) => setEnd(e.target.value)} required />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="lead">Team lead <span className="text-destructive" aria-hidden>*</span></Label>
-              <Select value={leadId} onValueChange={(v) => { setLeadId(v); setTeam((all) => all.filter((t) => t.user_id !== v)); }}>
-                <SelectTrigger id="lead" aria-required="true" aria-describedby="lead-help"><SelectValue placeholder="Choose the team lead" /></SelectTrigger>
-                <SelectContent>
-                  {staff.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name || s.email}{s.job_title ? ` · ${s.job_title}` : ""}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <p id="lead-help" className="text-xs text-muted-foreground">Exactly one. It can be changed later from the Team tab.</p>
-            </div>
+            <Field label="Engagement fee (₦)" htmlFor="fee" hint={allocation ? "Filled in from the client allocation." : "Seen by the firm only."}>
+              <Input id="fee" type="number" min={0} step="0.01" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+            </Field>
             <div className="space-y-2">
               <Label htmlFor="dd">Default due date for items</Label>
               <Input id="dd" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               <p className="text-xs text-muted-foreground">You can change due dates per item or in bulk later.</p>
             </div>
-            <fieldset className="grid gap-4 md:col-span-2 md:grid-cols-3">
-              <legend className="mb-2 text-sm font-medium">Engagement team</legend>
-              <StaffPicker id="partners" label={`${TEAM_ROLE.partner}(s)`} help="Same powers as the team lead." staff={staff} value={roleIds("partner")} taken={takenFor("partner")} onChange={(ids) => setRole("partner", ids)} />
-              <StaffPicker id="managers" label="Managers" staff={staff} value={roleIds("manager")} taken={takenFor("manager")} onChange={(ids) => setRole("manager", ids)} />
-              <StaffPicker id="members" label="Team members" staff={staff} value={roleIds("member")} taken={takenFor("member")} onChange={(ids) => setRole("member", ids)} />
-              {!meOnTeam ? (
-                <p className="text-xs text-muted-foreground md:col-span-3">
-                  You are not on this team. As the creator you can still open the engagement, but only the team works on it.
-                </p>
-              ) : null}
-            </fieldset>
             <fieldset className="space-y-2 md:col-span-2">
               <legend className="text-sm font-medium">Planned dates</legend>
-              <p className="text-xs text-muted-foreground">Shown on the engagement calendar for the team and the client. You can change them later in Settings.</p>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <p className="text-xs text-muted-foreground">The end date stays inside the firm; the client sees the other dates on the calendar.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="pl-start">Planned start</Label>
+                  <Label htmlFor="pl-start">Start date</Label>
                   <Input id="pl-start" type="date" value={plannedStart} onChange={(e) => setPlannedStart(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="pl-end">End date</Label>
+                  <Input id="pl-end" type="date" min={plannedStart || undefined} value={plannedEnd} onChange={(e) => setPlannedEnd(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="pl-docs">Documents due</Label>
@@ -344,7 +298,28 @@ export function NewEngagementWizard({
                   <Input id="pl-report" type="date" min={docsDue || undefined} value={reportDue} onChange={(e) => setReportDue(e.target.value)} aria-invalid={datesInvalid || undefined} />
                 </div>
               </div>
-              {datesInvalid ? <p className="text-xs text-destructive">The report due date can&apos;t be before the documents due date.</p> : null}
+              {datesInvalid ? <p className="text-xs text-destructive">The report due date can&apos;t be before the documents due date, and the end date can&apos;t be before the start.</p> : null}
+            </fieldset>
+            <fieldset className="space-y-4 md:col-span-2">
+              <legend className="mb-2 text-sm font-medium">Engagement team</legend>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Field label="Drop in a team" htmlFor="team-pick" hint="Fills in the team lead and members.">
+                  <NativeSelect id="team-pick" value="" onChange={(e) => { const t = teams.find((x) => x.id === e.target.value); if (t) { setLeadId(t.lead_id); setMembers(t.member_ids); } }}>
+                    <option value="">{teams.length ? "Choose a team" : "No teams built yet"}</option>
+                    {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </NativeSelect>
+                </Field>
+                <PersonSelect id="partner" label="Partner" people={staff} value={partnerId} onChange={setPartnerId} exclude={taken(partnerId, eqcrId)} availability={availability} />
+                <PersonSelect id="manager" label="Manager" people={staff} value={managerId} onChange={setManagerId} exclude={taken(managerId, eqcrId)} availability={availability} />
+                <PersonSelect id="lead" label="Team lead (required)" people={staff} value={leadId} onChange={setLeadId} exclude={taken(leadId, eqcrId)} availability={availability} placeholder="Choose the team lead" />
+                <PersonSelect id="eqcr" label="EQCR reviewer" people={staff} value={eqcrId} onChange={setEqcrId} exclude={taken(eqcrId)} availability={availability} placeholder="Not required" />
+              </div>
+              <MemberPicker label="Team members" people={staff} value={memberIds} onChange={setMembers} exclude={[...seats, eqcrId]} availability={availability} />
+              {!meOnTeam ? (
+                <p className="text-xs text-muted-foreground">
+                  You are not on this team. As the creator you can still open the engagement, but only the team works on it.
+                </p>
+              ) : null}
             </fieldset>
             <fieldset className="space-y-2 md:col-span-2">
               <legend className="flex items-center gap-2 text-sm font-medium"><UserCheck className="size-4 text-muted-foreground" /> Client access</legend>
@@ -438,19 +413,20 @@ export function NewEngagementWizard({
             <dl className="grid grid-cols-[7.5rem_1fr] gap-x-4 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
               <dt className="text-muted-foreground">Client</dt><dd className="font-medium">{client?.name}</dd>
               <dt className="text-muted-foreground">Type</dt><dd>{type?.name}</dd>
-              <dt className="text-muted-foreground">Name</dt><dd>{name || `${type?.name} — FY${end.slice(0, 4)}`}</dd>
-              <dt className="text-muted-foreground">Period</dt><dd>{start || "—"} to {end}</dd>
-              <dt className="text-muted-foreground">{TEAM_ROLE.lead}</dt><dd>{staff.find((s) => s.id === leadId)?.full_name ?? "—"}</dd>
-              {(["partner", "manager", "member"] as const).map((r) => (
-                <div key={r} className="contents">
-                  <dt className="text-muted-foreground">{r === "partner" ? "Partners" : r === "manager" ? "Managers" : "Team members"}</dt>
-                  <dd>{roleIds(r).map((id) => staff.find((s) => s.id === id)?.full_name).join(", ") || "—"}</dd>
+              <dt className="text-muted-foreground">Name</dt><dd>{name || defaultName}</dd>
+              <dt className="text-muted-foreground">Period</dt><dd>{start || "Not set"} to {end}</dd>
+              <dt className="text-muted-foreground">Fee</dt><dd>{fmtMoney(fee ? Number(fee) : null)}</dd>
+              {([["Partner", [partnerId]], ["Manager", [managerId]], ["Team lead", [leadId]], ["EQCR reviewer", [eqcrId]], ["Team members", memberIds]] as [string, string[]][]).map(([label, ids]) => (
+                <div key={label} className="contents">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd>{ids.filter(Boolean).map((id) => staff.find((s) => s.id === id)?.full_name).join(", ") || "Not set"}</dd>
                 </div>
               ))}
+              {away.length ? <><dt className="text-muted-foreground">Leave clashes</dt><dd className="space-y-1">{away.map((x) => <LeaveWarning key={x.id} a={x.a} name={staff.find((s) => s.id === x.id)?.full_name} />)}</dd></> : null}
               <dt className="text-muted-foreground">Request items</dt><dd>{selected.size} ({critical} critical / pre-engagement)</dd>
               <dt className="text-muted-foreground">Default due date</dt><dd>{dueDate || "Not set"}</dd>
               <dt className="text-muted-foreground">Planned dates</dt>
-              <dd>Start {plannedStart || "—"} · documents due {docsDue || "—"} · report due {reportDue || "—"}</dd>
+              <dd>Start {plannedStart || "not set"}, end {plannedEnd || "not set"}, documents due {docsDue || "not set"}, report due {reportDue || "not set"}</dd>
               <dt className="text-muted-foreground">Client access</dt>
               <dd>{access.size ? clientContacts.filter((c) => access.has(c.id)).map((c) => c.full_name).join(", ") : "Nobody yet"}</dd>
             </dl>

@@ -4,7 +4,20 @@ A secure web platform for Prepared-By-Client (PBC) information requests. The fir
 
 The product is **Kreston Pedabo Bridge** (short form **Bridge**); the firm remains Kreston Pedabo. The product name is branding (`app_settings.brand.portal_name` / `product_short`) and is editable in Settings → General.
 
-**Status: Phase 1 complete, plus 1.1 and the 1.2 engagement workspace.** See [Roadmap](#roadmap) for Phases 2 and 3.
+**Status: Phase 1 complete, plus 1.1 and the 1.2 engagement workspace, and the internal Dashboard (below).** See [Roadmap](#roadmap) for Phases 2 and 3.
+
+## The Dashboard (system of record)
+
+One login, two modules. **Dashboard** (`/dashboard`) is internal: allocation, proposals, engagement creation, teams, staff and leave. **Bridge** (`/engagements`, also reachable as `/bridge`) is the client document workspace. Engagements are created in the Dashboard and flow to Bridge. Migration `20261227000015_dashboard_core.sql` carries the rules; the database enforces all of them.
+
+- **Three gates.** Account type (clients never reach the Dashboard), unit (staff see only their units; Super admins see all), then role. Existing staff were placed in Audit, the only unit switched on. New staff join automatically while one unit is on; after that an admin tags each person under **Staff & leave**.
+- **New permission: Dashboard planning** (Settings > Access; on for Admins). It covers allocation, proposals, teams, staff levels, approvals and locking, within the admin's own units. People whose level is Partner or Manager can read the planning pages.
+- **Fees never reach clients.** Clients can read their own engagement row, so fees, fee status, file and QC status, end date and comments live in `engagement_plans`, which only the team, the EQCR reviewer and planning leads can read.
+- **Field by field editing** (Settings > Dashboard). Defaults: partner, manager, EQCR and lock are admin only; team and status from the team lead up; dates, fee, fee status and file status by anyone on the engagement.
+- **Engagement rules.** The name is locked. A client cannot have two engagements of the same type and period. Rename, partner or manager transfer and delete go to an admin for approval (an admin's own apply at once). Delete hides the engagement from everyone but keeps the record. A completed engagement can be locked, after which nothing in it can change.
+- **EQCR** must be independent: the reviewer cannot be on the engagement team.
+- **Periods.** The register opens on the current half-year. Unfinished work rolls into the current quarter by itself and is marked *Rolled over*; its financial year does not change.
+- **Client register.** With `CLIENT_DIRECTORY_MODE=rest` the hourly job also syncs clients once a day. The mock directory never runs by itself.
 
 **Appearance.** The UI ships a calm, data-dense corporate theme with a light and a dark mode. The theme switch (light / dark / system) is in the top bar and defaults to following the operating system; the choice is stored in a `theme` cookie (so the server and a before-paint inline script agree and there is no flash) and mirrored to `localStorage`. All colours are CSS tokens in `app/globals.css` (`:root` for light, `.dark` for dark), so both themes stay in sync.
 

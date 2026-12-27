@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Building2, FolderSync, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { Building2, FolderSync, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,6 @@ export function EngagementSettings({
   firmMaxMb: number;
 }) {
   const router = useRouter();
-  const [name, setName] = useState(engagement.name);
   const [start, setStart] = useState(engagement.period_start ?? "");
   const [end, setEnd] = useState(engagement.period_end);
   const [leadOnly, setLeadOnly] = useState(engagement.lead_only_acceptance);
@@ -49,7 +49,6 @@ export function EngagementSettings({
     const { error } = await createClient()
       .from("engagements")
       .update({
-        name: name.trim(),
         period_start: start || null,
         period_end: end,
         lead_only_acceptance: leadOnly,
@@ -162,7 +161,8 @@ export function EngagementSettings({
           <fieldset disabled={!canManage || busy} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="es-name">Engagement name</Label>
-              <Input id="es-name" value={name} onChange={(e) => setName(e.target.value)} required />
+              <Input id="es-name" value={engagement.name} readOnly className="bg-muted/60" />
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5 shrink-0" aria-hidden /> <span>Locked. Rename, transfer or delete from <Link className="font-medium text-primary hover:underline" href="/dashboard/engagements">Engagements in the Dashboard</Link>, with admin approval.</span></p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">

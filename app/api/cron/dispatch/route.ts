@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { runDispatch } from "@/lib/email";
+import { syncClientsDaily } from "@/lib/integrations/client-directory/daily";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,9 +25,9 @@ export async function POST(request: NextRequest) {
   if (!process.env.CRON_SECRET) return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 });
   if (!authorised(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const summary = await runDispatch();
-    console.info("[cron:dispatch]", JSON.stringify(summary));
-    return NextResponse.json({ ok: summary.errors.length === 0, ...summary });
+    const [summary, clientSync] = [await runDispatch(), await syncClientsDaily()];
+    console.info("[cron:dispatch]", JSON.stringify({ ...summary, clientSync }));
+    return NextResponse.json({ ok: summary.errors.length === 0, ...summary, clientSync });
   } catch (e) {
     console.error("[cron:dispatch] failed", e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

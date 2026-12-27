@@ -9,10 +9,13 @@
 
 insert into public.engagement_types (code, name, code_prefix, sort_order) values
   ('SA', 'Statutory Audit', 'SA', 10),
+  ('INT', 'Interim audit',  'IN', 11),
   ('TX', 'Tax',             'TX', 20),
   ('AD', 'Advisory',        'AD', 30),
   ('DD', 'Due Diligence',   'DD', 40)
 on conflict (code) do update set name = excluded.name, code_prefix = excluded.code_prefix, sort_order = excluded.sort_order;
+
+update public.engagement_types set unit_id = (select id from public.units where code = 'AUD') where unit_id is null;
 
 -- -----------------------------------------------------------------------------
 -- Taxonomy: 7 high-level categories. Folders live under a category; items under
@@ -215,7 +218,7 @@ insert into public.master_item_engagement_types (master_item_id, engagement_type
 select u.id, t.id
 from upserted u
 join src s on s.code = u.code
-join public.engagement_types t on t.code = any(s.types::text[])
+join public.engagement_types t on t.code = any(s.types::text[]) or (t.code = 'INT' and 'SA' = any(s.types::text[]))
 on conflict do nothing;
 
 -- File classes for the standard items. Only fills items that have none yet
