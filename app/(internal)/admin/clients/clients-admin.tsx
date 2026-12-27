@@ -129,13 +129,13 @@ export function ClientsAdmin({
       <Alert variant={mode === "mock" ? "warning" : "info"} className="items-center">
         <Plug />
         <div className="flex-1 text-sm">
-          {mode === "mock"
-            ? "Client database: MOCK adapter with sample data. Set CLIENT_DIRECTORY_MODE=rest and the CLIENT_API_* variables to connect the real API."
-            : "Client database: connected through the REST adapter."}
-          {lastSync ? ` Last sync ${fmtDateTime(lastSync)}.` : " Not synced yet."}
+          {mode === "off" ? <><span className="font-semibold">Client register: not connected yet.</span> Add clients by hand for now. When the register is connected, clients with the same name are matched to it, not duplicated.</>
+            : mode === "mock" ? "Client register: demo mode with sample companies."
+              : "Client register: connected."}
+          {mode === "off" ? null : lastSync ? ` Last sync ${fmtDateTime(lastSync)}.` : " Not synced yet."}
           {health ? <div className="mt-1 text-xs">{health}</div> : null}
         </div>
-        <Button size="sm" variant="ghost" onClick={check}>Test connection</Button>
+        {mode === "off" ? null : <Button size="sm" variant="ghost" onClick={check}>Test connection</Button>}
       </Alert>
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -151,8 +151,8 @@ export function ClientsAdmin({
           </SelectContent>
         </Select>
         <Button variant="outline" onClick={() => setGroupDialog(true)}><Layers /> New group</Button>
-        <Button variant="outline" onClick={() => setOpen(true)}><Plus /> Manual client</Button>
-        <Button onClick={sync} disabled={busy}><RefreshCw className={busy ? "animate-spin" : ""} /> Sync from client database</Button>
+        <Button variant={mode === "off" ? "default" : "outline"} onClick={() => setOpen(true)}><Plus /> Manual client</Button>
+        {mode === "off" ? null : <Button onClick={sync} disabled={busy}><RefreshCw className={busy ? "animate-spin" : ""} /> Sync from client database</Button>}
       </div>
       <Card className="overflow-hidden">
         <Table>
@@ -235,7 +235,7 @@ export function ClientsAdmin({
               );
             })}
             {rows.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">No clients yet. Run a sync to pull them from the client database.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">{mode === "off" ? "No clients yet. Add the first one with Manual client." : "No clients yet. Run a sync to pull them from the client database."}</TableCell></TableRow>
             ) : null}
           </TableBody>
         </Table>

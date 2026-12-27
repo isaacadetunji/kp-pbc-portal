@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { loginWithPassword } from "../helpers/auth.mts";
 import { rest } from "../helpers/data.mts";
@@ -111,6 +112,27 @@ test.describe("dashboard", () => {
     await expect(page.getByText("Coming up")).toBeVisible();
     await page.goto("/admin/settings/jobs");
     await expect(page.getByLabel("Review window (hours)")).toHaveValue("48");
+  });
+
+  test("the reviewed activity list is uploaded; a file with errors changes nothing", async ({ page }) => {
+    page.on("dialog", (d) => void d.accept());
+    await loginWithPassword(page, users.superAdmin);
+    await page.goto("/admin/settings/jobs");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download Excel" }).click()]);
+    const active = () => rest<{ code: string; title: string; default_hours: number }[]>("activity_templates?select=code,title,default_hours,units!inner(code)&is_active=eq.true&units.code=eq.AUD&order=sort_order");
+    const before = await active();
+    /* the download goes straight back in unchanged */
+    await page.getByLabel("Activity list file").setInputFiles({ name: "a.xlsx", mimeType: "application/octet-stream", buffer: readFileSync((await download.path())!) });
+    await expect(page.getByText(`${before.length} activities saved, 0 switched off`)).toBeVisible();
+    const csv = (rows: string) => ({ name: "a.csv", mimeType: "text/csv", buffer: Buffer.from(`Phase,Code,Activity,Hours,Team lead review,Manager review,EQCR review,Partner review\n${rows}`) });
+    await page.getByLabel("Activity list file").setInputFiles(csv("Planning,PLN-01,Good row,4,yes,yes,no,yes\nTesting,,Bad phase,2,yes,no,no,no\n"));
+    await expect(page.getByText("Nothing was changed")).toBeVisible();
+    await expect(page.getByText(/Row 3: Phase must be/)).toBeVisible();
+    expect(await active()).toHaveLength(before.length);
+    await page.getByRole("button", { name: "Close" }).first().click();
+    await page.getByLabel("Activity list file").setInputFiles(csv("Planning,PLN-01,Reviewed planning step,6,yes,yes,no,yes\nExecution,,Reviewed fieldwork step,12,yes,yes,yes,yes\n"));
+    await expect(page.getByText(/2 activities saved, \d+ switched off/)).toBeVisible();
+    expect((await active()).map((r) => [r.code, r.title])).toEqual([["PLN-01", "Reviewed planning step"], ["EXE-01", "Reviewed fieldwork step"]]);
   });
 
   test("staff add their own leave", async ({ page }) => {

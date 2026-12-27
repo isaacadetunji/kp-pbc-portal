@@ -137,7 +137,7 @@ export function SettingsForm({
           <div className="rounded-lg border p-3">
             <div className="text-xs text-muted-foreground">Client database</div>
             <div className="mt-1 flex items-center gap-2 font-medium">
-              {integrations.clientDirectory === "rest" ? "REST API" : "Mock adapter"}
+              {integrations.clientDirectory === "rest" ? "Client register" : integrations.clientDirectory === "mock" ? "Sample companies" : "Not connected yet"}
               <Badge variant={integrations.clientDirectory === "rest" ? "success" : "warning"}>{integrations.clientDirectory}</Badge>
             </div>
           </div>

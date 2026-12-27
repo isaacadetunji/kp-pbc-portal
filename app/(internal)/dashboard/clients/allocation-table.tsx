@@ -125,7 +125,7 @@ export function AllocationTable({
         </div>
       </div>
 
-      {shown.length === 0 ? <EmptyState>No clients match. Clear a filter, or sync the register if a client is new.</EmptyState> : (
+      {shown.length === 0 ? <EmptyState>No clients match. Clear a filter, or add the client under Client records.</EmptyState> : (
         <Card className="overflow-hidden">
           <Table>
             <TableHeader>

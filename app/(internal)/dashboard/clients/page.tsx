@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { serverEnv } from "@/lib/env";
 import { fmtDateTime, lagosToday } from "@/lib/dates";
 import { getUnitContext, loadIndustries, loadUnitStaff } from "@/lib/planning-data";
 import type { ReusableTeam } from "@/lib/planning";
@@ -41,7 +42,7 @@ export default async function AllocationPage({ searchParams }: { searchParams: P
     <AllocationTable
       key={`${unit.id}-${year}`}
       rows={rows} year={year} thisYear={thisYear} unit={unit} staff={staff} industries={industries.filter((i) => i.is_active)}
-      teams={(teams as ReusableTeam[]) ?? []} canPlan={canPlan} canSync={perms.manage_clients} canCreate={perms.create_engagements}
+      teams={(teams as ReusableTeam[]) ?? []} canPlan={canPlan} canSync={perms.manage_clients && serverEnv().clientDirectoryMode !== "off"} canCreate={perms.create_engagements}
       lastSync={synced ? fmtDateTime(synced) : null}
     />
   );

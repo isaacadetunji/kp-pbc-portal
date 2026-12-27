@@ -22,7 +22,8 @@ One login, two modules. **Dashboard** (`/dashboard`) is internal: allocation, pr
 - **The clock** (`run_job_timeline()`, called by `/api/cron/dispatch`). At the notify time on an activity's last day it moves unfinished work to review. After the review window it reminds the reviewer and warns the next level. It never approves anything. It also warns the team about client documents two days before they are due and the working day after. Alerts go out on weekdays in working hours. The Netlify schedule is now every 30 minutes.
 - **Notifications by role** (Settings > Jobs & reviews, and per engagement under Settings in Bridge). A review due to you is always sent, in the app and by e-mail.
 - **Calendar** (`/dashboard/calendar`): all your engagements on one timeline, meetings and events, and the same items in the Outlook feed, now including your activities and reviews.
-- **Client register.** With `CLIENT_DIRECTORY_MODE=rest` the hourly job also syncs clients once a day. The mock directory never runs by itself.
+- **Activity list.** Settings, Jobs has "Download Excel" and "Upload reviewed list". An upload replaces the unit's list; a file with any error changes nothing.
+- **Client register.** With `CLIENT_DIRECTORY_MODE=rest` the hourly job also syncs clients once a day. Use `off` until the register is connected: sync buttons are hidden and clients are added by hand. `mock` loads sample companies and is for demos only.
 
 **Appearance.** The UI ships a calm, data-dense corporate theme with a light and a dark mode. The theme switch (light / dark / system) is in the top bar and defaults to following the operating system; the choice is stored in a `theme` cookie (so the server and a before-paint inline script agree and there is no flash) and mirrored to `localStorage`. All colours are CSS tokens in `app/globals.css` (`:root` for light, `.dark` for dark), so both themes stay in sync.
 
