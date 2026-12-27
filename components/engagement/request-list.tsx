@@ -570,6 +570,8 @@ export function RequestList({
                                 <span className="text-muted-foreground">No due date</span>
                               )}
                               {fmtRequested(i) ? <span className="text-subtle-foreground">{fmtRequested(i)}</span> : null}
+                              {i.last_submitted_at ? <span className="text-subtle-foreground">Submitted {fmtDate(i.last_submitted_at, "d MMM")}</span> : null}
+                              {i.accepted_at ? <span className="text-subtle-foreground">Received {fmtDate(i.accepted_at, "d MMM")}</span> : null}
                             </span>
                             <span className="hidden items-center gap-3 text-xs text-muted-foreground md:flex">
                               <span className="flex items-center gap-1" title="Submitted files"><Paperclip className="size-3.5" />{fileCounts[i.id] ?? 0}</span>

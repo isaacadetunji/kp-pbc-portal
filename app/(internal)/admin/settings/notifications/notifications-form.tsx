@@ -15,7 +15,7 @@ export function NotificationsSettingsForm({
   defaults, email,
 }: {
   defaults: NotificationSettings;
-  email: { provider: "resend" | "log"; from: string; resendConfigured: boolean; smtpSink: boolean; cronConfigured: boolean; me: string };
+  email: { provider: "resend" | "log" | "smtp"; from: string; resendConfigured: boolean; smtpConfigured: boolean; smtpSink: boolean; cronConfigured: boolean; me: string };
 }) {
   const router = useRouter();
   const [value, setValue] = useState(defaults);
@@ -53,9 +53,11 @@ export function NotificationsSettingsForm({
         <CardContent className="space-y-3 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Provider</span>
-            <Badge variant={email.provider === "resend" ? "success" : "warning"}>{email.provider === "resend" ? "Resend" : "Log only (development)"}</Badge>
+            <Badge variant={email.provider === "log" ? "warning" : "success"}>{email.provider === "resend" ? "Resend" : email.provider === "smtp" ? "SMTP (Microsoft 365)" : "Log only (development)"}</Badge>
           </div>
           {email.provider === "resend" && !email.resendConfigured ? <p className="text-destructive">RESEND_API_KEY is missing.</p> : null}
+          {email.provider === "smtp" && !email.smtpConfigured ? <p className="text-destructive">SMTP_HOST is missing.</p> : null}
+          {email.provider === "smtp" && email.smtpConfigured ? <p className="text-xs text-muted-foreground">Sending through Microsoft 365 over SMTP (SMTP_HOST, port and credentials from the environment).</p> : null}
           {email.provider === "log" ? (
             <p className="text-xs text-muted-foreground">E-mails are written to the server log{email.smtpSink ? " and delivered to the SMTP sink (SMTP_URL)" : ""}. Set EMAIL_PROVIDER=resend and RESEND_API_KEY to send real e-mails.</p>
           ) : null}

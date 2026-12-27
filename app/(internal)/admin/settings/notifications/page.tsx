@@ -23,6 +23,7 @@ export default async function NotificationSettingsPage() {
           provider: cfg.provider,
           from: cfg.from,
           resendConfigured: Boolean(cfg.resendKey),
+          smtpConfigured: Boolean(cfg.smtp.host),
           smtpSink: Boolean(cfg.smtpUrl),
           cronConfigured: cfg.cronConfigured,
           me: profile.email,
