@@ -47,7 +47,7 @@ export async function GET(_request: NextRequest, ctx: { params: Promise<{ token:
     }),
   );
 
-  const ics = buildCalendar({ name: `Kreston Pedabo Bridge — ${profile.full_name}`, entries });
+  const ics = buildCalendar({ name: `Kreston Pedabo Bridge: ${profile.full_name}`, entries });
 
   return new Response(ics, {
     status: 200,

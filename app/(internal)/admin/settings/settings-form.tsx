@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { refreshBrand } from "@/lib/actions/settings-access";
 import { createClient } from "@/lib/supabase/client";
 import type { BrandSettings } from "@/lib/settings";
 import { friendlyError } from "@/lib/utils";
@@ -48,6 +49,7 @@ export function SettingsForm({
       await upsert("uploads.max_file_mb", Math.max(1, Math.min(2048, Number(maxMb) || 100)));
       await upsert("uploads.allowed_extensions", list);
       await upsert("security.mfa_required_for_staff", mfa);
+      await refreshBrand();
       toast.success("Settings saved");
       router.refresh();
     } catch (err) {

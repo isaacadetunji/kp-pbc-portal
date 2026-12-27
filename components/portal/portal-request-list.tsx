@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronDown, ChevronRight, MessageSquare, Paperclip, Search, ShieldAlert, UserCheck, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, MessageSquare, Paperclip, ScanLine, Search, ShieldAlert, Upload, UserCheck, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +60,7 @@ export function PortalRequestList({
   /** Items filled with files rolled forward, and the year they came from */
   priorYears?: Record<string, number>;
 }) {
+  const canSubmit = !["completed", "archived", "declined"].includes(engagementStatus);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -76,10 +77,12 @@ export function PortalRequestList({
   const mineCount = items.filter(isMine).length;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(params.get("item"));
+  const [start, setStart] = useState<"files" | "scan" | "comments">("files");
 
   useEffect(() => setOpenId(params.get("item")), [params]);
 
-  function openItem(id: string | null) {
+  function openItem(id: string | null, first: typeof start = "files") {
+    setStart(first);
     const next = new URLSearchParams(params.toString());
     if (id) next.set("item", id);
     else next.delete("item");
@@ -246,8 +249,8 @@ export function PortalRequestList({
                 {rows.map((i) => {
                   const overdue = isOverdue(i.due_date, i.status, i.is_waived);
                   return (
-                    <li key={i.id}>
-                      <button onClick={() => openItem(i.id)} className="group flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent/40">
+                    <li key={i.id} className="group flex items-start gap-1 pr-2 transition-colors hover:bg-accent/40 sm:items-center sm:pr-3">
+                      <button onClick={() => openItem(i.id)} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 text-left">
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             {i.is_locked ? <LockBadge /> : null}
@@ -274,12 +277,21 @@ export function PortalRequestList({
                             {i.accepted_at ? <span className="tabular text-subtle-foreground">Received {fmtDate(i.accepted_at, "d MMM")}</span> : null}
                             {priorYears[i.id] ? <Badge variant="info">From FY{priorYears[i.id]}</Badge> : null}
                             {fileCounts[i.id] ? <span className="flex items-center gap-1"><Paperclip className="size-3" />{fileCounts[i.id]}</span> : null}
-                            {commentCounts[i.id] ? <span className="flex items-center gap-1"><MessageSquare className="size-3" />{commentCounts[i.id]}</span> : null}
                             {assignees[i.id]?.length ? <AssigneeAvatars assignees={assignees[i.id]} people={people} /> : null}
                           </div>
                         </div>
-                        <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                       </button>
+                      <div className="flex shrink-0 flex-col pt-2 sm:flex-row sm:pt-0">
+                        {canSubmit && !i.is_waived && ["requested", "queried", "submitted"].includes(i.status) ? (
+                          <>
+                            <Button size="icon" variant="ghost" className="text-primary" onClick={() => openItem(i.id)} title="Submit files" aria-label={`Submit files for ${i.title}`}><Upload /></Button>
+                            {upload.allowedExtensions.includes("pdf") ? <Button size="icon" variant="ghost" className="text-primary" onClick={() => openItem(i.id, "scan")} title="Scan with camera" aria-label={`Scan for ${i.title}`}><ScanLine /></Button> : null}
+                          </>
+                        ) : null}
+                        <Button size="icon" variant="ghost" className="relative" onClick={() => openItem(i.id, "comments")} title={commentCounts[i.id] ? `Comments (${commentCounts[i.id]})` : "Comments"} aria-label={`Comments on ${i.title}`}>
+                          <MessageSquare />{commentCounts[i.id] ? <span aria-hidden className="absolute top-0.5 right-0 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] leading-4 font-bold text-primary-foreground">{commentCounts[i.id]}</span> : null}
+                        </Button>
+                      </div>
                     </li>
                   );
                 })}
@@ -294,6 +306,7 @@ export function PortalRequestList({
         open={Boolean(open)}
         onOpenChange={(o) => !o && openItem(null)}
         audience="client"
+        start={start}
         userId={userId}
         engagementStatus={engagementStatus}
         perms={{ canManage: false, canAccept: false, isLead: false }}

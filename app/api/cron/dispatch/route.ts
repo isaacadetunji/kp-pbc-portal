@@ -27,11 +27,13 @@ export async function POST(request: NextRequest) {
   if (!authorised(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     /* The clock runs first, so the reviews it opens are e-mailed in the same pass. */
-    const { data: jobs, error: jobsError } = await createAdminClient().rpc("run_job_timeline");
+    const db = createAdminClient();
+    const [{ data: stages, error: stagesError }, { data: jobs, error: jobsError }] = [await db.rpc("run_engagement_stages"), await db.rpc("run_job_timeline")];
     const [summary, clientSync] = [await runDispatch(), await syncClientsDaily()];
-    console.info("[cron:dispatch]", JSON.stringify({ ...summary, clientSync, jobs }));
+    console.info("[cron:dispatch]", JSON.stringify({ ...summary, clientSync, jobs, stages }));
+    if (stagesError) summary.errors.push(`stages: ${stagesError.message}`);
     if (jobsError) summary.errors.push(`jobs: ${jobsError.message}`);
-    return NextResponse.json({ ok: summary.errors.length === 0, ...summary, clientSync, jobs });
+    return NextResponse.json({ ok: summary.errors.length === 0, ...summary, clientSync, jobs, stages });
   } catch (e) {
     console.error("[cron:dispatch] failed", e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

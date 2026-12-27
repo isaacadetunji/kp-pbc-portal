@@ -2,7 +2,7 @@ import "server-only";
 import type { DownloadHandle, StorageProvider, UploadTarget } from "./types";
 
 /**
- * SharePoint / OneDrive provider via Microsoft Graph — PHASE 2.
+ * SharePoint / OneDrive provider via Microsoft Graph: PHASE 2.
  *
  * Planned implementation (app-only auth, client-credentials flow):
  *  - token:   POST https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token (scope https://graph.microsoft.com/.default)

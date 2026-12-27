@@ -68,7 +68,7 @@ test.describe("client portal wording", () => {
     await expect(page.getByText("Request in progress").first()).toBeVisible();
 
     // Open the released statutory audit and check the portal tab + critical wording.
-    await page.getByRole("link", { name: /Statutory audit — FY\d{4}/ }).filter({ hasNotText: "Request in progress" }).first().click();
+    await page.getByRole("link", { name: /Statutory audit FY\d{4}/ }).filter({ hasNotText: "Request in progress" }).first().click();
     await expect(page).toHaveURL(/\/portal\/[0-9a-f-]+/);
     await expect(page.getByRole("tab", { name: /Outstanding/ })).toBeVisible();
     // No "To do" (old label) anywhere.

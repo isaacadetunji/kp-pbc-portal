@@ -199,7 +199,7 @@ export function AttachmentsPanel({
                       ) : r.description ? <div className="truncate">{r.description}</div> : null}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      <div className="truncate">{r.uploaded_by_name || "—"}</div>
+                      <div className="truncate">{r.uploaded_by_name || "Not set"}</div>
                       <div>{fmtDateTime(r.uploaded_at)}</div>
                     </div>
                     <div className="text-xs text-muted-foreground tabular md:text-right">{formatBytes(r.size_bytes)}</div>

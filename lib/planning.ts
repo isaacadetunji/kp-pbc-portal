@@ -37,8 +37,8 @@ export const FILE_STATUS: Labels<FileStatus> = {
   in_review: { label: "In review", variant: "review" }, signed_off: { label: "Signed off", variant: "success" },
 };
 export const QC_STATUS: Labels<QcStatus> = {
-  not_required: { label: "Not required", variant: "outline" }, pending: { label: "Pending", variant: "warning" },
-  in_review: { label: "In review", variant: "review" }, cleared: { label: "Cleared", variant: "success" },
+  not_required: { label: "Not applicable", variant: "outline" }, pending: { label: "Not started", variant: "muted" },
+  in_review: { label: "In review", variant: "review" }, cleared: { label: "Completed", variant: "success" },
 };
 
 /** One row of v_engagement_register. Plan fields are null when the reader may not see the plan. */

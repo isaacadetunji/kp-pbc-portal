@@ -180,6 +180,7 @@ export function NewEngagementWizard({
         : "Engagement created as a draft. Customise the list, invite the client, then release it.",
     );
     router.push(`/engagements/${data}?tab=requests`);
+    router.refresh();
   }
 
   const clientContacts = contacts.filter((c) => c.client_id === clientId);

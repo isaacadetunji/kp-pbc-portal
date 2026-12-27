@@ -41,9 +41,8 @@ export function EngagementStatusBadge({ status, audience = "team" }: { status: E
 function StageBadge({ status }: { status: EngagementStatus }) {
   const label = useStageLabel(status);
   return (
-    <Badge variant={ENGAGEMENT_STATUS[status].variant}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current opacity-80" />
-      {label}
+    <Badge dot={status !== "awaiting_approval"} variant={ENGAGEMENT_STATUS[status].variant} title={status === "awaiting_approval" ? "Waiting for approval before it goes to the client" : undefined}>
+      {status === "awaiting_approval" ? <><Hourglass aria-hidden />{label}<span className="sr-only">, waiting for approval</span></> : label}
     </Badge>
   );
 }
@@ -64,9 +63,9 @@ export function CriticalBadge({ waived, audience = "team" }: { waived?: boolean;
     );
   }
   return (
-    <Badge variant={waived ? "muted" : "danger"} title={waived ? "Critical item — waived by the partner or team lead" : "Critical: needed before the engagement moves to execution"}>
+    <Badge variant={waived ? "muted" : "danger"} title={waived ? "Critical item, waived by the partner or team lead" : "Critical: needed before the engagement moves to execution"}>
       <ShieldAlert />
-      {waived ? "Critical · waived" : "Critical"}
+      {waived ? "Critical, waived" : "Critical"}
     </Badge>
   );
 }

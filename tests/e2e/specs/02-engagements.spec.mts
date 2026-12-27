@@ -8,9 +8,9 @@ test.describe("engagements (team)", () => {
     const eng = await mainEngagement();
     await loginWithPassword(page, users.manager);
     await page.goto("/engagements");
-    await expect(page.getByRole("heading", { level: 1, name: "Engagements" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Client workspace" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Adebayo Foods Plc \d+ engagements?/ })).toBeVisible();
-    await page.getByRole("link", { name: new RegExp(`Adebayo Foods Plc — .*FY${seedYear} \\(${eng.code}\\)`) }).first().click();
+    await page.getByRole("link", { name: new RegExp(`Adebayo Foods Plc, .*FY${seedYear} \\(${eng.code}\\)`) }).first().click();
     await expect(page).toHaveURL(new RegExp(`/engagements/${eng.id}`));
     await expect(page.getByRole("heading", { level: 1, name: eng.name })).toBeVisible();
   });

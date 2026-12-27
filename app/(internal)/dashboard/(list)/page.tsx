@@ -6,7 +6,6 @@ import { EngagementStatusBadge, ItemStatusBadge } from "@/components/status-badg
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { getPermissions, requireStaff } from "@/lib/auth";
 import { MyActivities, ReviewsDue } from "@/components/dashboard/work-lists";
 import { loadMyWork } from "@/lib/jobs-data";
 import { getUnitContext } from "@/lib/planning-data";
@@ -21,15 +20,13 @@ export const metadata: Metadata = { title: "Dashboard" };
 type Eng = { id: string; code: string; name: string; status: EngagementStatus; clients: { name: string } | null };
 type Item = { id: string; code: string; title: string; status: ItemStatus; due_date: string | null; engagement_id: string; last_submitted_at: string | null };
 
-function Kpi({ label, value, icon: Icon, tone }: { label: string; value: number; icon: React.ComponentType<{ className?: string }>; tone: string }) {
+function Kpi({ label, value, note, icon: Icon, tone }: { label: string; value: number; note: string; icon: React.ComponentType<{ className?: string }>; tone: string }) {
   return (
-    <Card className="transition-shadow hover:shadow-md">
-      <CardContent className="flex items-start justify-between gap-4 py-5">
-        <div className="min-w-0 space-y-1">
-          <div className="text-[13px] leading-5 font-medium text-muted-foreground">{label}</div>
-          <div className="font-display text-3xl leading-9 font-bold tracking-[-0.02em] tabular">{value}</div>
-        </div>
-        <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="size-5" /></span>
+    <Card>
+      <CardContent className="px-5 py-4">
+        <div className="flex items-center gap-2.5 text-[13px] font-medium text-muted-foreground"><span className={`grid size-7 shrink-0 place-items-center rounded-lg ${tone}`}><Icon className="size-4" /></span>{label}</div>
+        <div className="mt-2.5 text-[30px] leading-9 font-bold tabular">{value}</div>
+        <div className="mt-0.5 text-xs text-muted-foreground">{note}</div>
       </CardContent>
     </Card>
   );
@@ -40,7 +37,7 @@ function Meter({ label, value, shown }: { label: string; value: number; shown: s
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between text-xs">
         <span className="text-muted-foreground">{label}</span>
-        <span className={cn("font-semibold tabular", shown === "—" ? "text-subtle-foreground" : progressTextClass(value))}>{shown}</span>
+        <span className={cn("font-semibold tabular", shown === "None" ? "text-subtle-foreground" : progressTextClass(value))}>{shown}</span>
       </div>
       <Progress value={value} tone="auto" size="sm" label={label} />
     </div>
@@ -48,10 +45,10 @@ function Meter({ label, value, shown }: { label: string; value: number; shown: s
 }
 
 export default async function DashboardPage() {
-  const { supabase, profile } = await requireStaff();
+  const { supabase, profile, perms, unit, canPlan } = await getUnitContext();
   const today = lagosToday();
 
-  const [{ data: teamRows }, { data: prog }, { data: mine }, perms] = await Promise.all([
+  const [{ data: teamRows }, { data: prog }, { data: mine }, { data: engs }, { data: register }, { count: approvals }, work] = await Promise.all([
     supabase.from("engagement_team").select("engagement_id").eq("user_id", profile.id),
     supabase.from("v_engagement_progress").select("*"),
     // Items assigned to me (request_item_assignees; RLS hides anything I may not see)
@@ -62,20 +59,14 @@ export default async function DashboardPage() {
       .in("status", ["submitted", "under_review", "requested", "queried"])
       .order("last_submitted_at", { ascending: true, nullsFirst: false })
       .limit(200),
-    getPermissions(),
-  ]);
-  const myIds = (teamRows ?? []).map((t) => t.engagement_id as string);
-  const { data: engs } = myIds.length
-    ? await supabase.from("engagements").select("id, code, name, status, clients(name)").in("id", myIds).not("status", "in", "(archived,completed)").order("updated_at", { ascending: false })
-    : { data: [] };
-  const progress = new Map(((prog as EngagementProgress[]) ?? []).map((p) => [p.engagement_id, p]));
-  const engagements = (engs as unknown as Eng[]) ?? [];
-  const { unit, canPlan } = await getUnitContext();
-  const [{ data: register }, { count: approvals }] = await Promise.all([
+    supabase.from("engagements").select("id, code, name, status, clients(name), engagement_team!inner(user_id)").eq("engagement_team.user_id", profile.id).not("status", "in", "(archived,completed)").order("updated_at", { ascending: false }),
     supabase.from("v_engagement_register").select("id, client_name, code, status, on_hold, planned_end, report_due").not("status", "in", "(archived,completed)"),
     canPlan ? supabase.from("engagement_change_requests").select("id", { count: "exact", head: true }).eq("status", "pending") : Promise.resolve({ count: 0 }),
+    loadMyWork(),
   ]);
-  const work = await loadMyWork();
+  const myIds = (teamRows ?? []).map((t) => t.engagement_id as string);
+  const progress = new Map(((prog as EngagementProgress[]) ?? []).map((p) => [p.engagement_id, p]));
+  const engagements = (engs as unknown as Eng[]) ?? [];
   const mineSet = new Set(myIds);
   const atRisk = ((register as Pick<RegisterRow, "id" | "client_name" | "code" | "status" | "on_hold" | "planned_end" | "report_due">[]) ?? [])
     .filter((r) => (canPlan || mineSet.has(r.id)) && isAtRisk(r, today));
@@ -93,10 +84,10 @@ export default async function DashboardPage() {
         actions={perms.create_engagements ? <Button asChild><Link href="/engagements/new"><Plus /> Create engagement</Link></Button> : null}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Active engagements" value={engagements.length} icon={Briefcase} tone="bg-accent text-primary ring-1 ring-primary/10" />
-        <Kpi label="Reviews due to me" value={work.reviews.length} icon={Hourglass} tone="bg-review-soft text-review ring-1 ring-review/10" />
-        <Kpi label="My items overdue with client" value={overdue.length} icon={Clock} tone="bg-danger-soft text-danger ring-1 ring-danger/10" />
-        <Kpi label="At risk: past the end or report date" value={atRisk.length} icon={TriangleAlert} tone="bg-warning-soft text-warning ring-1 ring-warning/10" />
+        <Kpi label="Active engagements" value={engagements.length} note="you are on" icon={Briefcase} tone="bg-accent text-primary" />
+        <Kpi label="Reviews due" value={work.reviews.length} note="waiting for you" icon={Hourglass} tone="bg-review-soft text-review" />
+        <Kpi label="Overdue from clients" value={overdue.length} note="requests assigned to you" icon={Clock} tone="bg-danger-soft text-danger" />
+        <Kpi label="At risk" value={atRisk.length} note="past the end or report date" icon={TriangleAlert} tone="bg-warning-soft text-warning" />
       </div>
       {approvals || atRisk.length ? (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-warning/25 bg-warning-soft px-5 py-3 text-sm text-warning">
@@ -123,7 +114,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="pt-1">
             {engagements.length === 0 ? (
-              <p className="text-sm text-muted-foreground">You&apos;re not on any active engagement yet.</p>
+              <p className="py-6 text-sm text-muted-foreground">You&apos;re not on any active engagement yet.</p>
             ) : (
               <ul className="divide-y">
                 {engagements.map((e) => {
@@ -138,7 +129,7 @@ export default async function DashboardPage() {
                             <EngagementStatusBadge status={e.status} />
                           </div>
                         </div>
-                        <Meter label="Critical" value={p?.pct_critical ?? 0} shown={p?.critical_total ? pct(p.pct_critical) : "—"} />
+                        <Meter label="Critical" value={p?.pct_critical ?? 0} shown={p?.critical_total ? pct(p.pct_critical) : "None"} />
                         <Meter label="Provided" value={p?.pct_provided ?? 0} shown={pct(p?.pct_provided ?? 0)} />
                       </Link>
                     </li>

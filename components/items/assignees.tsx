@@ -29,7 +29,7 @@ export function AssigneeAvatars({
   assignees, people, max = 3, className,
 }: { assignees: ItemAssignee[] | undefined; people: Map<string, Person>; max?: number; className?: string }) {
   const rows = assignees ?? [];
-  if (rows.length === 0) return <span className={cn("text-xs text-muted-foreground", className)}>—</span>;
+  if (rows.length === 0) return <span className={cn("text-xs text-muted-foreground", className)}>No one yet</span>;
   const names = rows.map((a) => people.get(a.user_id)?.full_name || "Someone");
   return (
     <span className={cn("flex items-center", className)} title={`Assigned to ${names.join(", ")}`}>
@@ -58,7 +58,7 @@ export function AssigneeAvatars({
 
 export function LockBadge({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-grid size-5 shrink-0 place-items-center rounded-[3px] bg-steel-soft text-steel ring-1 ring-steel/20", className)} title="Locked — visible to assignees and anyone more senior than the person who locked it">
+    <span className={cn("inline-grid size-5 shrink-0 place-items-center rounded-[3px] bg-steel-soft text-steel ring-1 ring-steel/20", className)} title="Locked: visible to assignees and anyone more senior than the person who locked it">
       <Lock className="size-3" aria-hidden />
       <span className="sr-only">Locked request</span>
     </span>
@@ -96,7 +96,7 @@ export function AssigneePicker({
 
   const group = (side: AssigneeSide, title: string, list: PersonWithRole[], editable: boolean, empty: string) => (
     <div role="group" aria-labelledby={`${triggerId}-${side}`} className="space-y-1">
-      <div id={`${triggerId}-${side}`} className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+      <div id={`${triggerId}-${side}`} className="px-1 text-[11px] font-semibold text-muted-foreground">
         {title}{!editable ? <span className="ml-1 font-normal normal-case">(you can&apos;t change these)</span> : null}
       </div>
       {list.length === 0 ? <p className="px-1 text-xs text-muted-foreground">{empty}</p> : null}

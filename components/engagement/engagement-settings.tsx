@@ -67,7 +67,7 @@ export function EngagementSettings({
   }
 
   const [clientId, setClientId] = useState(engagement.client_id);
-  const currentClientName = clients.find((c) => c.id === clientId)?.name ?? client?.name ?? "—";
+  const currentClientName = clients.find((c) => c.id === clientId)?.name ?? client?.name ?? "Not set";
   const [moving, setMoving] = useState(false);
 
   /** Relocate stored files in resumable batches until the move is complete. */

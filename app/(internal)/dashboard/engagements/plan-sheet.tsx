@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowUpRight, Loader2, Lock, LockOpen } from "lucide-react";
+import { CommentButton, type Comment } from "@/components/dashboard/engagement-comments";
 import { Field, NativeSelect, PersonSelect } from "@/components/dashboard/fields";
 import { EngagementStatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -20,14 +21,14 @@ import { CHANGE_LABEL, type ChangeRequest } from "./engagement-register";
 
 type Kind = ChangeRequest["kind"];
 
-export function PlanSheet({ row, staff, partnerId, managerId, leadName, pending, canPlan, onClose }: {
-  row: RegisterRow; staff: StaffPerson[]; partnerId: string; managerId: string; leadName: string; pending: ChangeRequest[]; canPlan: boolean; onClose: () => void;
+export function PlanSheet({ row, staff, partnerId, managerId, leadName, pending, comments, userId, canPlan, onClose }: {
+  row: RegisterRow; comments: Comment[]; userId: string; staff: StaffPerson[]; partnerId: string; managerId: string; leadName: string; pending: ChangeRequest[]; canPlan: boolean; onClose: () => void;
 }) {
   const router = useRouter();
   const initial = {
     planned_start: row.planned_start ?? "", planned_end: row.planned_end ?? "", fee: row.fee === null ? "" : String(row.fee), fee_status: row.fee_status ?? "not_invoiced",
     payment_date: row.payment_date ?? "", file_status: row.file_status ?? "not_started", qc_status: row.qc_status ?? "not_required", eqcr_id: row.eqcr_id ?? "",
-    on_hold: row.on_hold, status_comment: row.status_comment ?? "",
+    on_hold: row.on_hold,
   };
   const [f, setF] = useState(initial);
   const [can, setCan] = useState<Partial<Record<EngagementField, boolean>> | null>(null);
@@ -72,7 +73,7 @@ export function PlanSheet({ row, staff, partnerId, managerId, leadName, pending,
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="sm:max-w-xl">
         <SheetHeader>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-mono">{row.code}</span><EngagementStatusBadge status={row.status} />{row.on_hold ? <Badge variant="warning">Suspended</Badge> : null}{row.locked_at ? <Badge variant="steel"><Lock /> Locked</Badge> : null}</div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="font-mono">{row.code}</span><EngagementStatusBadge status={row.status} />{row.on_hold ? <Badge variant="warning">Suspended</Badge> : null}{row.locked_at ? <Badge variant="steel"><Lock /> Locked</Badge> : null}{visible ? <CommentButton engagementId={row.id} title={`${row.client_name}, ${row.code}`} comments={comments} userId={userId} readOnly={Boolean(row.locked_at)} /> : null}</div>
           <SheetTitle className="text-lg">{row.client_name}</SheetTitle>
           <SheetDescription>{row.name}. FY{row.fy}, worked in {row.work_year} Q{row.work_quarter}{row.rolled_over ? " (rolled over)" : ""}.</SheetDescription>
           <Link href={`/engagements/${row.id}`} className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">Open in Bridge <ArrowUpRight className="size-4" /></Link>
@@ -90,11 +91,10 @@ export function PlanSheet({ row, staff, partnerId, managerId, leadName, pending,
                 <Field label="Payment date" htmlFor="ps-pay"><Input id="ps-pay" type="date" disabled={off("fee_status")} value={f.payment_date} onChange={(e) => set({ payment_date: e.target.value })} /></Field>
                 <Field label="File status" htmlFor="ps-file"><NativeSelect id="ps-file" disabled={off("file_status")} value={f.file_status} onChange={(e) => set({ file_status: e.target.value as typeof f.file_status })}>{Object.entries(FILE_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</NativeSelect></Field>
                 <PersonSelect id="ps-eqcr" label="EQCR reviewer" people={staff} value={f.eqcr_id} onChange={(v) => set({ eqcr_id: v })} disabled={off("eqcr")} placeholder="Not required" />
-                <Field label="QC / EQCR status" htmlFor="ps-qc"><NativeSelect id="ps-qc" disabled={off("qc_status")} value={f.qc_status} onChange={(e) => set({ qc_status: e.target.value as typeof f.qc_status })}>{Object.entries(QC_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</NativeSelect></Field>
+                <Field label="QC status" htmlFor="ps-qc"><NativeSelect id="ps-qc" disabled={off("qc_status")} value={f.qc_status} onChange={(e) => set({ qc_status: e.target.value as typeof f.qc_status })}>{Object.entries(QC_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</NativeSelect></Field>
               </section>
               <section className="space-y-3">
                 <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-[var(--primary)]" disabled={off("status")} checked={f.on_hold} onChange={(e) => set({ on_hold: e.target.checked })} /> Suspended</label>
-                <Field label="Status comment" htmlFor="ps-com" hint="Seen by the firm only, never by the client."><Textarea id="ps-com" rows={2} disabled={off("status")} value={f.status_comment} onChange={(e) => set({ status_comment: e.target.value })} /></Field>
               </section>
               <section className="space-y-2 rounded-lg border p-4 text-sm">
                 <dl className="grid grid-cols-[7rem_1fr] gap-y-1.5">

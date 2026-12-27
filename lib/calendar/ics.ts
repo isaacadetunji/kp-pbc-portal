@@ -1,5 +1,5 @@
 /**
- * Pure, dependency-free iCalendar (RFC 5545) builder. No server imports — safe
+ * Pure, dependency-free iCalendar (RFC 5545) builder. No server imports: safe
  * to unit test and to import from anywhere.
  *
  * All events are all-day (VALUE=DATE). Per RFC 5545, an all-day DTEND is

@@ -49,7 +49,7 @@ export interface ItemPerms {
 
 /** Can this user lock / unlock / reassign a (possibly locked) item? Mirrors the
  *  DB seniority rule (public.team_rank / user_can_modify_locked_item); the
- *  database is the security boundary — this only drives what the UI offers. */
+ *  database is the security boundary: this only drives what the UI offers. */
 export function lockRights(perms: ItemPerms, item: Pick<RequestItem, "is_locked" | "locked_by">, team: PersonWithRole[], userId: string) {
   const myRank = perms.isSuperAdmin ? 99 : perms.teamRole ? TEAM_RANK[perms.teamRole] : 0;
   const lockerRole = item.locked_by ? team.find((t) => t.id === item.locked_by)?.team_role ?? null : null;
@@ -68,6 +68,7 @@ export function ItemDetailSheet({
   open,
   onOpenChange,
   audience,
+  start = "files",
   userId,
   engagementStatus,
   perms,
@@ -82,6 +83,8 @@ export function ItemDetailSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   audience: "team" | "client";
+  /** What to show first: the files, the camera or the comments */
+  start?: "files" | "scan" | "comments";
   userId: string;
   engagementStatus: EngagementStatus;
   perms: ItemPerms;
@@ -99,6 +102,7 @@ export function ItemDetailSheet({
   const [carried, setCarried] = useState<CarriedFile[]>([]);
   const [hasSchedule, setHasSchedule] = useState(false);
   const [tab, setTab] = useState("files");
+  useEffect(() => { if (item?.id) setTab(start === "comments" ? "comments" : "files"); }, [item?.id, start]);
   const [history, setHistory] = useState<StatusHistory[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -254,7 +258,7 @@ export function ItemDetailSheet({
     const { error } = await supabase.rpc("set_request_item_lock", { p_item_id: it.id, p_locked: on });
     setBusy(false);
     if (error) return toast.error(friendlyError(error));
-    toast.success(on ? "Request locked — visible to its assignees and anyone more senior than you" : "Request unlocked");
+    toast.success(on ? "Request locked: visible to its assignees and anyone more senior than you" : "Request unlocked");
     refreshAll();
   }
 
@@ -401,14 +405,14 @@ export function ItemDetailSheet({
             <ItemStatusBadge status={it.status} audience={audience} />
             {it.is_critical ? <CriticalBadge waived={it.is_waived} audience={audience} /> : null}
             {audience === "team" && !(it.is_critical && it.priority === "important") ? <PriorityBadge priority={it.priority} /> : null}
-            {it.is_locked ? <Badge variant="steel" title={audience === "team" ? "Locked — visible to assignees and seniors" : "Locked — visible only to the people assigned"}><Lock /> Locked</Badge> : null}
+            {it.is_locked ? <Badge variant="steel" title={audience === "team" ? "Locked: visible to assignees and seniors" : "Locked: visible only to the people assigned"}><Lock /> Locked</Badge> : null}
             {overdue ? <Badge variant="danger">Overdue</Badge> : null}
           </div>
           <SheetTitle className="text-lg leading-snug">{it.title}</SheetTitle>
           <SheetDescription className="sr-only">Request item details, files and comments</SheetDescription>
           <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
-              <FolderOpen className="size-3.5" /> {folder?.name ?? "—"}
+              <FolderOpen className="size-3.5" /> {folder?.name ?? "No folder"}
             </span>
             <span className={cn("flex items-center gap-1", overdue && "font-medium text-destructive")}>
               <CalendarDays className="size-3.5" /> Due {fmtDate(it.due_date)}
@@ -423,7 +427,7 @@ export function ItemDetailSheet({
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {it.guidance ? (
             <div className="rounded-lg bg-muted/60 p-3 text-sm">
-              <div className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Description</div>
+              <div className="mb-1 text-xs font-semibold text-muted-foreground">Description</div>
               <p className="whitespace-pre-wrap">{it.guidance}</p>
             </div>
           ) : null}
@@ -459,8 +463,8 @@ export function ItemDetailSheet({
               {it.is_locked ? (
                 <p className="text-xs text-muted-foreground">
                   {audience === "team"
-                    ? "Locked — visible to its assignees, the person who locked it and anyone more senior than them."
-                    : "Locked — visible only to the people assigned to it."}
+                    ? "Locked. Visible to its assignees, the person who locked it and anyone more senior than them."
+                    : "Locked. Visible only to the people assigned to it."}
                 </p>
               ) : null}
               {(canFirm || canClient) && engagementStatus !== "archived" ? (
@@ -535,7 +539,7 @@ export function ItemDetailSheet({
               ) : null}
               {canUpload ? (
                 <div className="space-y-3">
-                  <FileUploader itemId={it.id} allowedExtensions={upload.allowedExtensions} maxFileMb={upload.maxFileMb} onUploaded={load} scanName={`${it.code} ${it.title}`.slice(0, 100)} />
+                  <FileUploader itemId={it.id} allowedExtensions={upload.allowedExtensions} maxFileMb={upload.maxFileMb} onUploaded={load} scanName={`${it.code} ${it.title}`.slice(0, 100)} scanNow={start === "scan"} />
                   {drafts.length ? (
                     <div className="space-y-2 rounded-lg border border-info/30 bg-info-soft/40 p-3">
                       <div className="text-sm font-medium">Ready to submit ({drafts.length})</div>

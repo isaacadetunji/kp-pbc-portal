@@ -38,6 +38,6 @@ export function initials(name?: string | null): string {
 }
 
 export function pct(n: number | null | undefined): string {
-  if (n === null || n === undefined) return "—";
+  if (n === null || n === undefined) return "Not set";
   return `${Number(n).toFixed(Number(n) % 1 === 0 ? 0 : 1)}%`;
 }

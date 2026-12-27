@@ -30,14 +30,14 @@ function Contact({ email, phone }: { email?: string | null; phone?: string | nul
           <a href={`mailto:${email}`} className="flex min-w-0 items-center gap-1.5 text-primary hover:underline">
             <Mail className="size-3.5 shrink-0 md:hidden" /> <span className="truncate">{email}</span>
           </a>
-        ) : <span className="text-muted-foreground">—</span>}
+        ) : <span className="text-muted-foreground">None</span>}
       </div>
       <div className="text-sm">
         {phone ? (
           <a href={`tel:${phone.replace(/\s+/g, "")}`} className="flex items-center gap-1.5 hover:underline">
             <Phone className="size-3.5 shrink-0 md:hidden" /> {phone}
           </a>
-        ) : <span className="hidden text-muted-foreground md:inline">—</span>}
+        ) : <span className="hidden text-muted-foreground md:inline">None</span>}
       </div>
     </>
   );
@@ -227,7 +227,7 @@ export function TeamAccess({
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden>{initials(t.full_name)}</span>
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">{t.full_name || t.email}</div>
-                      <div className="truncate text-xs text-muted-foreground">{t.job_title ?? "—"}{t.id === userId ? " · you" : ""}</div>
+                      <div className="truncate text-xs text-muted-foreground">{t.job_title ?? "No title"}{t.id === userId ? " · you" : ""}</div>
                     </div>
                   </div>
                   <div>
@@ -256,7 +256,7 @@ export function TeamAccess({
           </div>
           {manage ? (
             <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-              <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Single-holder roles</div>
+              <div className="text-xs font-semibold text-muted-foreground">Single-holder roles</div>
               <p className="text-xs text-muted-foreground">One engagement partner, one manager and one team lead. Reassigning any of them drops the previous holder to a team member (never auto-promoted). Adding someone not on the team yet puts them on it.</p>
               <HolderRow
                 roleLabel="Engagement partner" icon={<Crown className="size-4 text-muted-foreground" />}
@@ -321,7 +321,7 @@ export function TeamAccess({
                       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-client-soft text-xs font-semibold text-client" aria-hidden>{initials(a.contact.full_name)}</span>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium">{a.contact.full_name}</div>
-                        <div className="truncate text-xs text-muted-foreground">{a.contact.position ?? "—"}</div>
+                        <div className="truncate text-xs text-muted-foreground">{a.contact.position ?? "No title"}</div>
                       </div>
                     </div>
                     <div title={a.revoked_at ? `Revoked ${fmtDateTime(a.revoked_at)}` : a.first_login_at ? `Active since ${fmtDateTime(a.first_login_at)}` : `Invited ${fmtDateTime(a.invited_at)}`}>

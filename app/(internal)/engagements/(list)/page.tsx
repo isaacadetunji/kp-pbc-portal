@@ -11,7 +11,7 @@ import { groupByClient, loadEngagementNav } from "@/lib/engagement-data";
 import { STAGE_KEYS, statusesForStage, type StageKey } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Engagements" };
+export const metadata: Metadata = { title: "Client workspace" };
 
 export default async function EngagementsPage({
   searchParams,
@@ -45,8 +45,8 @@ export default async function EngagementsPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Engagements"
-        description={scope === "all" ? "Every engagement in the firm, grouped by client." : "Engagements you are on or created, grouped by client."}
+        title="Client workspace"
+        description={scope === "all" ? "Every engagement in the firm, grouped by client." : "Request lists and documents for the engagements you are on, grouped by client."}
         actions={
           perms.create_engagements ? (
             <Button asChild>

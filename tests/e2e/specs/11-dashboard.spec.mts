@@ -105,11 +105,36 @@ test.describe("dashboard", () => {
     await expect(page.getByText("PLN-07 Risk assessment and response")).toBeVisible();
   });
 
+  test("comments sit behind an icon on the register: hover to read, click to open and add", async ({ page }) => {
+    await loginWithPassword(page, users.lead);
+    await page.goto("/dashboard/engagements");
+    await page.getByLabel("Period").selectOption("all");
+    for (const h of ["Fee status", "File status", "QC status", "Comments"]) await expect(page.getByRole("columnheader", { name: h })).toBeVisible();
+    const [eng] = await rest<{ code: string }[]>(`engagements?select=code&name=eq.Agro%20audit%20FY${nextYear}`);
+    const row = page.getByRole("row", { name: new RegExp(eng!.code) });
+    await row.getByRole("button", { name: /comment/i }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox").fill("Waiting for the signed engagement letter");
+    await dialog.getByRole("button", { name: /Add|Post|Save/ }).click();
+    await expect(dialog.getByText("Waiting for the signed engagement letter")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await row.getByRole("button", { name: /comment/i }).hover();
+    await expect(page.locator("#hover-label")).toContainText("Waiting for the signed engagement letter");
+  });
+
   test("calendar and job settings render", async ({ page }) => {
     await loginWithPassword(page, users.superAdmin);
     await page.goto("/dashboard/calendar?scope=all");
     await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
     await expect(page.getByText("Coming up")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Next month" }).click();
+    await page.getByRole("button", { name: /^15 / }).click();
+    await expect(page.getByRole("heading", { level: 3 }).first()).toContainText(", 15 ");
+    await page.getByRole("button", { name: "Timeline", exact: true }).click();
+    await expect(page).toHaveURL(/view=timeline/);
+    await expect(page.getByText("Meeting or event")).toBeVisible();
     await page.goto("/admin/settings/jobs");
     await expect(page.getByLabel("Review window (hours)")).toHaveValue("48");
   });
@@ -138,7 +163,8 @@ test.describe("dashboard", () => {
   test("staff add their own leave", async ({ page }) => {
     await loginWithPassword(page, users.lead);
     await page.goto("/dashboard/staff");
-    await page.getByLabel("From").fill(`${nextYear}-08-03`);
+    /* wait for the page to be live: what is typed before that is not kept */
+    await expect(async () => { await page.getByLabel("From").fill(`${nextYear}-08-03`); await page.waitForTimeout(300); expect(await page.getByLabel("From").inputValue()).toBe(`${nextYear}-08-03`); }).toPass();
     await page.getByLabel("To", { exact: true }).fill(`${nextYear}-08-07`);
     await page.getByRole("button", { name: "Add leave" }).click();
     await expect(page.getByText(`3 Aug ${nextYear} to 7 Aug ${nextYear}, 5 days`)).toBeVisible();

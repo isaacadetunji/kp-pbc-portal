@@ -246,9 +246,9 @@ export function renderReminderEmail(input: {
 
   const subject = isClient
     ? n > 0
-      ? `Reminder: ${n} item${n === 1 ? "" : "s"} outstanding — ${engagement.name}`
-      : `Status update: nothing outstanding — ${engagement.name}`
-    : `${n} client submission${n === 1 ? "" : "s"} awaiting review — ${engagement.code}`;
+      ? `Reminder: ${n} item${n === 1 ? "" : "s"} outstanding: ${engagement.name}`
+      : `Status update: nothing outstanding: ${engagement.name}`
+    : `${n} client submission${n === 1 ? "" : "s"} awaiting review: ${engagement.code}`;
   const heading = isClient
     ? n > 0 ? "Items we still need from you" : "You are up to date"
     : "Client submissions awaiting review";

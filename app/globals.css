@@ -24,25 +24,25 @@
   --brand-ink: #0a2a40; /* deep brand navy for emphasis surfaces */
 
   /* --- Neutrals (slate, brand-tinted) ------------------------------------ */
-  --background: #f4f6f9;
-  --foreground: #0b1b2b; /* 17.4:1 on white */
+  --background: #eef2f6;
+  --foreground: #152433;
   --card: #ffffff;
-  --card-foreground: #0b1b2b;
+  --card-foreground: #152433;
   --popover: #ffffff;
-  --popover-foreground: #0b1b2b;
+  --popover-foreground: #152433;
   --primary: var(--brand-primary);
   --primary-foreground: #ffffff;
   --primary-hover: color-mix(in oklab, var(--brand-primary) 86%, #000);
   --secondary: #eef2f6;
-  --secondary-foreground: #0b1b2b;
-  --muted: #eef2f6;
+  --secondary-foreground: #152433;
+  --muted: #f2f5f8;
   --muted-foreground: #556274; /* 6.2:1 on white, 5.7:1 on background */
   --subtle-foreground: #6b7787; /* 4.5:1 on white: hints and meta only */
-  --accent: #e8f4fb; /* brand-tinted hover / selected surface */
+  --accent: #e7f4fb; /* brand-tinted hover / selected surface */
   --accent-foreground: #0b6596;
   --destructive: #c8312a;
-  --border: #e1e6ed;
-  --border-strong: #cdd5df;
+  --border: #e2e8ef;
+  --border-strong: #cfd9e2;
   --input: #cdd5df;
   --ring: var(--brand-blue);
 
@@ -80,9 +80,9 @@
   --client-soft: #d7f1f4;
 
   /* --- Shape and elevation ---------------------------------------------- */
-  --radius: 0.5rem; /* 8px: controls sm=4, md=6, lg=8; corporate-tight xl=10, 2xl=12 */
+  --radius: 0.5625rem; /* 9px: controls md=7, lg=9; cards xl=11, dialogs 2xl=13 */
   --shadow-xs: 0 1px 1px rgb(16 24 40 / 0.04);
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(18 40 60 / 0.06), 0 1px 3px rgb(18 40 60 / 0.05);
   --shadow-md: 0 1px 2px rgb(16 24 40 / 0.05), 0 2px 6px -2px rgb(16 24 40 / 0.08);
   --shadow-lg: 0 4px 10px -3px rgb(16 24 40 / 0.08), 0 10px 24px -8px rgb(16 24 40 / 0.12);
 
@@ -90,10 +90,11 @@
   --progress-track: #e2e8f0;
 
   /* --- Left navigation rail (deep navy, both themes) --------------------- */
-  --sidebar: #0f2234;
+  --sidebar: #0c2436;
+  --sidebar-top: #102b40;
   --sidebar-foreground: #e6edf5;
-  --sidebar-muted: #93a7bf;
-  --sidebar-active: #1c3450;
+  --sidebar-muted: #aebfce;
+  --sidebar-active: rgb(24 156 216 / 0.18);
 }
 
 /* ===========================================================================
@@ -167,9 +168,10 @@
 
   /* Left rail: a touch darker than cards so it reads as a distinct plane */
   --sidebar: #0a1222;
+  --sidebar-top: #0d182c;
   --sidebar-foreground: #e6edf5;
   --sidebar-muted: #8ea2ba;
-  --sidebar-active: #18283f;
+  --sidebar-active: rgb(24 156 216 / 0.2);
 }
 
 @theme inline {
@@ -238,10 +240,10 @@
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
 
-  /* Type: Inter for UI and data, Plus Jakarta Sans for headings and figures */
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+  /* One typeface everywhere, so headings, labels, codes and figures always match */
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
 
   /* Type scale (Fluent 2 / Carbon productive aligned): 11 / 12 / 13 / 14 / 16 / 18 / 20 / 24 / 30 */
   --text-2xs: 0.6875rem;
@@ -274,19 +276,13 @@
   }
   body {
     @apply bg-background text-sm text-foreground antialiased;
-    /* Inter: single-storey a (cv11), open digits (ss01), tailed l so l/I/1 differ (cv05) */
-    font-feature-settings: "cv11", "ss01", "cv05";
   }
   h1,
   h2,
   h3,
   h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.015em;
     text-wrap: balance;
-  }
-  h1 {
-    letter-spacing: -0.022em;
   }
   table,
   time {
@@ -298,16 +294,19 @@
 }
 
 @layer utilities {
+  /* Timeline bars */
+  .bar-primary { background: linear-gradient(90deg, var(--brand-primary), var(--brand-blue)); }
+  .bar-teal { background: linear-gradient(90deg, #23808b, #2fa8b4); }
+  .bar-suspended { background: repeating-linear-gradient(45deg, #cdd7e0, #cdd7e0 6px, #e1e8ee 6px, #e1e8ee 12px); color: #44566a; }
+  .dark .bar-suspended { background: repeating-linear-gradient(45deg, #2b3a55, #2b3a55 6px, #223048 6px, #223048 12px); color: #c2cfdf; }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
-  /* Small uppercase label ("eyebrow") */
+  /* Small label above a group */
   .eyebrow {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--muted-foreground);
   }
   /* Flat summary / hero surface (no gradient wash — corporate, not AI-generated).

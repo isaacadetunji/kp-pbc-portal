@@ -68,6 +68,7 @@ export function FileUploader({
   label,
   document: docTarget,
   scanName,
+  scanNow,
 }: {
   /** Request item to upload against (not needed for engagement documents) */
   itemId?: string;
@@ -82,8 +83,10 @@ export function FileUploader({
   document?: { engagementId: string; description?: string };
   /** Offer camera scanning; the value is the suggested file name */
   scanName?: string;
+  /** Open the camera straight away */
+  scanNow?: boolean;
 }) {
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(Boolean(scanNow && scanName));
   const [progress, setProgress] = useState<Progress[]>([]);
   const busy = progress.some((p) => p.pct < 100 && !p.error);
 
@@ -146,10 +149,11 @@ export function FileUploader({
 
   return (
     <div className="space-y-2">
+      <div className="flex items-stretch gap-2">
       <div
         {...getRootProps()}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input bg-muted/30 px-4 text-center transition-colors hover:border-ring hover:bg-accent/40",
+          "flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input bg-muted/30 px-4 text-center transition-colors hover:border-ring hover:bg-accent/40",
           compact ? "py-4" : "py-7",
           isDragActive && "border-ring bg-accent/60",
           busy && "pointer-events-none opacity-60",
@@ -174,8 +178,9 @@ export function FileUploader({
         </p>
       </div>
       {scanName && allowedExtensions.includes("pdf") ? (
-        <Button type="button" variant="outline" className="w-full sm:w-auto" disabled={busy} onClick={() => setScanning(true)}><ScanLine /> Scan with camera</Button>
+        <Button type="button" variant="outline" size="icon" className="h-auto w-14" disabled={busy} onClick={() => setScanning(true)} aria-label="Scan with camera"><ScanLine className="size-6 text-primary" /></Button>
       ) : null}
+      </div>
       {scanning ? <ScanDialog defaultName={scanName ?? "Scan"} onClose={() => setScanning(false)} onDone={(f) => void onDrop([f])} /> : null}
       {progress.map((p) => (
         <div key={p.name} className="rounded-md border bg-card px-3 py-2 text-xs">

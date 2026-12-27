@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CalendarSync as SyncIcon, Loader2, Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, Field, NativeSelect } from "@/components/dashboard/fields";
+import { MonthGrid, entryLabel, type CalendarEntry } from "@/components/dashboard/month-grid";
 import { Timeline } from "@/components/dashboard/timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,30 +21,43 @@ import { createClient } from "@/lib/supabase/client";
 import type { EventKind } from "@/lib/types";
 import { cn, friendlyError } from "@/lib/utils";
 
-export interface Upcoming { id: string; date: string; end: string | null; title: string; client: string; kind: EventKind | "review"; href: string }
+const seg = "inline-flex rounded-lg border bg-muted p-[3px] text-[13px]";
+const segItem = (on: boolean) => cn("rounded-md px-3 py-1.5 font-semibold transition-colors", on ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground");
 interface Eng { id: string; label: string; sub: string; start: string | null; end: string | null; interim: boolean; hold: boolean; onTeam: boolean; marks: { date: string; title: string }[] }
 
-export function FirmCalendar({ today, engagements, upcoming, canSeeAll, all }: { today: string; engagements: Eng[]; upcoming: Upcoming[]; canSeeAll: boolean; all: boolean }) {
+export function FirmCalendar({ today, engagements, entries, canSeeAll, all, month }: { today: string; engagements: Eng[]; entries: CalendarEntry[]; canSeeAll: boolean; all: boolean; month: boolean }) {
+  const [view, setView] = useState<"month" | "timeline">(month ? "month" : "timeline");
+  /* switching is instant: both views use the same data, and the address follows */
+  const show = (v: typeof view) => { setView(v); window.history.replaceState(null, "", `?view=${v}${all ? "&scope=all" : ""}`); };
+  const upcoming = entries.filter((e) => (e.end ?? e.date) >= today && e.kind !== "end").sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
   const [adding, setAdding] = useState(false);
   const addable = engagements.filter((e) => e.onTeam);
   return (
     <div className="space-y-5">
-      <PageHeader title="Calendar" description={all ? "Every open engagement in the unit, on one timeline." : "Every engagement you are on, on one timeline."}
+      <PageHeader title="Calendar" description={all ? "Every open engagement in the unit: dates, meetings, reviews and deadlines." : "Every engagement you are on: dates, meetings, reviews and deadlines."}
         actions={<><Button asChild variant="outline"><Link href="/account"><SyncIcon /> Sync to Outlook</Link></Button>{addable.length ? <Button onClick={() => setAdding(true)}><Plus /> New meeting or event</Button> : null}</>} />
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className={seg} role="group" aria-label="How to show it">
+          {(["month", "timeline"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => show(v)} className={segItem(view === v)}>{v === "month" ? "Month" : "Timeline"}</button>)}
+        </div>
         {canSeeAll ? (
-          <div className="inline-flex rounded-lg border bg-muted/70 p-[3px] text-sm" role="group" aria-label="Which engagements">
-            {[["", "Mine"], ["all", "Whole unit"]].map(([k, label]) => <Link key={k} href={`/dashboard/calendar${k ? "?scope=all" : ""}`} aria-current={all === (k === "all") ? "page" : undefined} className={cn("rounded-md px-3 py-1.5 font-medium", all === (k === "all") ? "bg-card text-foreground shadow-sm" : "hover:text-foreground")}>{label}</Link>)}
+          <div className={seg} role="group" aria-label="Which engagements">
+            {[["", "Mine"], ["all", "Whole unit"]].map(([k, label]) => <Link key={k} href={`/dashboard/calendar?view=${view}${k ? "&scope=all" : ""}`} aria-current={all === (k === "all") ? "page" : undefined} className={segItem(all === (k === "all"))}>{label}</Link>)}
           </div>
         ) : null}
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-primary" /> Year-end and other</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-client" /> Interim</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rotate-45 rounded-[2px] bg-warning-bar" /> Meeting or event</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-px bg-danger-bar" /> Today</span>
+        {view === "timeline" ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:ml-auto">
+            <span className="flex items-center gap-1.5"><span className="bar-primary h-2.5 w-4 rounded-[3px]" /> Year-end and other</span>
+            <span className="flex items-center gap-1.5"><span className="bar-teal h-2.5 w-4 rounded-[3px]" /> Interim</span>
+            <span className="flex items-center gap-1.5"><span className="bar-suspended h-2.5 w-4 rounded-[3px]" /> Suspended</span>
+            <span className="flex items-center gap-1.5"><span className="size-2.5 rotate-45 rounded-[2px] bg-warning-bar" /> Meeting or event</span>
+          </div>
+        ) : null}
       </div>
-      {engagements.length === 0 ? <EmptyState>You are not on any open engagement.</EmptyState> : (
-        <Card className="overflow-hidden"><Timeline today={today} nameHeading="Engagement" rows={engagements.map((e) => ({ id: e.id, label: e.label, sub: e.sub, href: `/dashboard/jobs/${e.id}`, start: e.start, end: e.end && e.start && e.end < e.start ? e.start : e.end, marks: e.marks, tone: e.hold ? "muted" as const : e.interim ? "teal" as const : "primary" as const }))} /></Card>
-      )}
+      {view === "month" ? <Card className="overflow-hidden"><MonthGrid entries={entries} today={today} /></Card>
+        : engagements.length === 0 ? <EmptyState>You are not on any open engagement.</EmptyState> : (
+          <Card className="overflow-hidden"><Timeline today={today} nameHeading="Engagement" rows={engagements.map((e) => ({ id: e.id, label: e.label, sub: e.sub, href: `/dashboard/jobs/${e.id}`, start: e.start, end: e.end && e.start && e.end < e.start ? e.start : e.end, marks: e.marks, tone: e.hold ? "muted" as const : e.interim ? "teal" as const : "primary" as const }))} /></Card>
+        )}
       <Card>
         <CardHeader className="border-b pb-4"><CardTitle>Coming up</CardTitle></CardHeader>
         <CardContent className="py-1">
@@ -53,7 +67,7 @@ export function FirmCalendar({ today, engagements, upcoming, canSeeAll, all }: {
                 <li key={u.id}><Link href={u.href} className="-mx-2 flex items-center gap-4 rounded-lg px-2 py-3 text-sm hover:bg-accent/40">
                   <span className="w-28 shrink-0 text-xs font-medium text-muted-foreground tabular">{fmtDate(u.date, "EEE d MMM")}{u.end && u.end !== u.date ? ` to ${fmtDate(u.end, "d MMM")}` : ""}</span>
                   <span className="min-w-0 flex-1"><span className="block truncate font-medium">{u.title}</span><span className="block truncate text-xs text-muted-foreground">{u.client}</span></span>
-                  <Badge variant={u.kind === "review" ? "warning" : u.kind === "deadline" || u.kind === "filing" ? "danger" : "info"}>{u.kind === "review" ? "Review" : EVENT_KIND[u.kind].label}</Badge>
+                  <Badge dot variant={u.kind === "start" ? "brand" : u.kind === "review" ? "warning" : u.kind === "deadline" || u.kind === "filing" ? "danger" : "info"}>{entryLabel(u.kind)}</Badge>
                 </Link></li>
               ))}
             </ul>

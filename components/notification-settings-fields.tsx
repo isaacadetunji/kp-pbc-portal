@@ -46,7 +46,7 @@ function Schedule({
         </div>
       </div>
       <fieldset className="space-y-1.5" disabled={timesDisabled} aria-describedby={`${idPrefix}-times-help`}>
-        <Label asChild><legend>Times (Lagos) — pick one or more</legend></Label>
+        <Label asChild><legend>Times (Lagos): pick one or more</legend></Label>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reminder times">
           {slots.map((t) => {
             const on = times.includes(t);

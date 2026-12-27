@@ -86,7 +86,7 @@ export function UsersAdmin({ users, me, myRole }: { users: Profile[]; me: string
             {rows.map((u) => (
               <TableRow key={u.id}>
                 <TableCell>
-                  <div className="font-medium">{u.full_name || "—"}</div>
+                  <div className="font-medium">{u.full_name || "Not set"}</div>
                   <div className="text-xs text-muted-foreground">{u.email}{u.job_title ? ` · ${u.job_title}` : ""}</div>
                 </TableCell>
                 <TableCell>
@@ -113,7 +113,7 @@ export function UsersAdmin({ users, me, myRole }: { users: Profile[]; me: string
                 <TableCell>
                   <Switch defaultChecked={u.is_active} disabled={u.id === me} onCheckedChange={(v) => patch(u.id, { userId: u.id, isActive: v })} aria-label="Active" />
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : "—"}</TableCell>
+                <TableCell className="text-xs text-muted-foreground">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : "Not set"}</TableCell>
               </TableRow>
             ))}
             {rows.length === 0 ? (

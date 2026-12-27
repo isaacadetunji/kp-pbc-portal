@@ -26,7 +26,7 @@ test.describe.serial("request workflow: client submits, team accepts", () => {
     await loginWithPassword(page, users.clientFc);
     await expect(page).toHaveURL(/\/portal$/);
     await expect(page.getByRole("heading", { level: 1, name: /Welcome, Tunde/ })).toBeVisible();
-    await page.getByRole("link", { name: /Adebayo Foods Plc — Statutory audit — FY\d{4}/ }).filter({ hasNotText: "Request in progress" }).first().click();
+    await page.getByRole("link", { name: /Adebayo Foods Plc, Statutory audit FY\d{4}/ }).filter({ hasNotText: "Request in progress" }).first().click();
     await expect(page).toHaveURL(new RegExp(`/portal/${engagementId}`));
     await expect(page.getByRole("heading", { level: 1, name: "Adebayo Foods Plc" })).toBeVisible();
 

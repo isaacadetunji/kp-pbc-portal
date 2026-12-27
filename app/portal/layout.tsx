@@ -18,7 +18,7 @@ export default async function PortalLayout({ children }: { children: React.React
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4">
           <Link href="/portal" className="flex items-center gap-3">
             <BrandLogo logoUrl={brand.logo_url} firm={brand.firm_name} className="h-5 sm:h-6" />
-            <span className="hidden border-l pl-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:inline">{brand.portal_name}</span>
+            <span className="hidden border-l pl-3 text-xs font-semibold text-muted-foreground sm:inline">{brand.portal_name}</span>
           </Link>
           <div className="flex-1" />
           <ThemeToggle />

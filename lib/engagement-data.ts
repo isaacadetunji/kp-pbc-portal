@@ -29,12 +29,8 @@ export interface EngagementBundle {
 /** Loads everything an engagement screen needs, with the caller's RLS. */
 export async function loadEngagement(supabase: SupabaseClient, id: string): Promise<EngagementBundle | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data: engagement } = await supabase.from("engagements").select("*").eq("id", id).maybeSingle<Engagement>();
-  if (!engagement) return null;
-
-  const [client, type, folders, items, team, progress, folderProgress, files, comments, assignees, carried] = await Promise.all([
-    supabase.from("clients").select("*").eq("id", engagement.client_id).maybeSingle<Client>(),
-    supabase.from("engagement_types").select("*").eq("id", engagement.engagement_type_id).single<EngagementType>(),
+  const [head, folders, items, team, progress, folderProgress, files, comments, assignees, carried] = await Promise.all([
+    supabase.from("engagements").select("*, client:client_id(*), type:engagement_type_id(*)").eq("id", id).maybeSingle<Engagement & { client: Client | null; type: EngagementType }>(),
     supabase.from("engagement_folders").select("*").eq("engagement_id", id).order("sort_order").order("name"),
     supabase.from("request_items").select("*").eq("engagement_id", id).order("sort_order").order("code"),
     supabase.from("engagement_team").select("team_role, profiles:user_id(id, full_name, email, app_role, phone, job_title)").eq("engagement_id", id),
@@ -45,6 +41,8 @@ export async function loadEngagement(supabase: SupabaseClient, id: string): Prom
     supabase.from("request_item_assignees").select("request_item_id, user_id, side, assigned_by, assigned_at").eq("engagement_id", id).order("assigned_at"),
     supabase.from("request_item_carried_files").select("request_item_id, source_year").eq("engagement_id", id),
   ]);
+  if (!head.data) return null;
+  const { client, type, ...engagement } = head.data;
   const carriedRows = (carried.data as { request_item_id: string; source_year: number }[] | null) ?? [];
 
   const count = (rows: { request_item_id: string }[] | null) =>
@@ -59,10 +57,10 @@ export async function loadEngagement(supabase: SupabaseClient, id: string): Prom
   const teamRows = (team.data ?? []) as unknown as { team_role: TeamRole; profiles: Person | null }[];
 
   return {
-    engagement,
+    engagement: engagement as Engagement,
     // Clients can always read their own client record; staff can read all
-    client: client.data ?? ({ id: engagement.client_id, name: "Client" } as Client),
-    type: type.data as EngagementType,
+    client: client ?? ({ id: engagement.client_id, name: "Client" } as Client),
+    type,
     folders: (folders.data as Folder[]) ?? [],
     items: (items.data as RequestItem[]) ?? [],
     team: teamRows

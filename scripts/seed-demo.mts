@@ -236,7 +236,7 @@ async function main() {
     await lead.rpc("create_engagement", {
       p_client_id: client.id,
       p_engagement_type_id: sa!.id,
-      p_name: `Statutory audit — FY${year}`,
+      p_name: `Statutory audit FY${year}`,
       p_period_start: `${year}-01-01`,
       p_period_end: `${year}-12-31`,
       p_lead_id: ids["lead@demo.kp.test"],
@@ -406,7 +406,7 @@ async function main() {
   // default and see it as "Request in progress" (team + key dates, no requests).
   const next = year + 1;
   const eng4 = must(await lead.rpc("create_engagement", {
-    p_client_id: client.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit — FY${next}`,
+    p_client_id: client.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit FY${next}`,
     p_period_start: `${next}-01-01`, p_period_end: `${next}-12-31`, p_lead_id: ids["lead@demo.kp.test"],
     p_master_item_ids: (master ?? []).map((m) => m.master_item_id), p_default_due_date: null,
     p_team: [
@@ -430,7 +430,7 @@ async function main() {
   const { data: tx } = await admin.from("engagement_types").select("id").eq("code", "TX").single();
   const { data: taxItems } = await admin.from("master_item_engagement_types").select("master_item_id").eq("engagement_type_id", tx!.id);
   const eng2 = must(await lead.rpc("create_engagement", {
-    p_client_id: siblings[0]!.id, p_engagement_type_id: tx!.id, p_name: `Tax compliance review — FY${year}`,
+    p_client_id: siblings[0]!.id, p_engagement_type_id: tx!.id, p_name: `Tax compliance review FY${year}`,
     p_period_start: `${year}-01-01`, p_period_end: `${year}-12-31`, p_lead_id: ids["lead@demo.kp.test"],
     p_master_item_ids: (taxItems ?? []).map((m) => m.master_item_id), p_default_due_date: addDays(28),
     p_team: [{ user_id: ids["senior@demo.kp.test"], team_role: "member" }],
@@ -439,7 +439,7 @@ async function main() {
 
   // Third entity: released, so the group summary shows two live entities
   const eng3 = must(await lead.rpc("create_engagement", {
-    p_client_id: siblings[1]!.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit — FY${year}`,
+    p_client_id: siblings[1]!.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit FY${year}`,
     p_period_start: `${year}-01-01`, p_period_end: `${year}-12-31`, p_lead_id: ids["lead@demo.kp.test"],
     p_master_item_ids: (master ?? []).map((m) => m.master_item_id).slice(0, 25), p_default_due_date: addDays(21),
     p_team: [{ user_id: ids["manager@demo.kp.test"], team_role: "manager" }],

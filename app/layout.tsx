@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/public-sans";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { HoverLabels } from "@/components/hover-labels";
 import { getBrand } from "@/lib/settings";
 
 // Branding comes from the database, so every page renders per request.
@@ -43,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-dvh">
         {children}
+        <HoverLabels />
         <Toaster position="top-right" richColors closeButton theme="system" />
       </body>
     </html>

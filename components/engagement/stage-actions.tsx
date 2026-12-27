@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
 import { stageKey } from "@/lib/stages";
 import type { EngagementStatus } from "@/lib/types";
+import { fmtDate } from "@/lib/dates";
 import { friendlyError } from "@/lib/utils";
 
 type Move = { to: EngagementStatus; title: string; description: string; needsReason: boolean; cta: string };
@@ -23,7 +24,7 @@ type Move = { to: EngagementStatus; title: string; description: string; needsRea
  *  Execution -> Completed: partner / lead / manager when nothing is open; otherwise partner / lead with a reason
  */
 export function StageActions({
-  engagementId, status, canManage, isLead, isSuperAdmin, criticalOpen, openItems,
+  engagementId, status, canManage, isLead, isSuperAdmin, criticalOpen, openItems, startsOn, criticalTotal,
 }: {
   engagementId: string;
   status: EngagementStatus;
@@ -34,6 +35,9 @@ export function StageActions({
   criticalOpen: number;
   /** Items not accepted, waived or N/A (as visible to the user) */
   openItems: number;
+  /** Start date, when it is still ahead */
+  startsOn: string | null;
+  criticalTotal: number;
 }) {
   const router = useRouter();
   const labels = useStageLabels();
@@ -65,11 +69,14 @@ export function StageActions({
         disabled={busy || blocked}
         title={blocked ? `${criticalOpen} critical item(s) must be accepted or waived first` : undefined}
         aria-describedby={blocked ? "stage-gate-help" : undefined}
-        onClick={() => setMove({ to: "in_progress", title: `Move to ${labels.in_progress}`, description: "Every critical item is accepted or waived. The client can keep providing information.", needsReason: false, cta: `Move to ${labels.in_progress}` })}
+        onClick={() => setMove({ to: "in_progress", title: `Move to ${labels.in_progress}`, description: "Every critical item is accepted or waived. The client can keep providing information. This also happens by itself on the start date.", needsReason: false, cta: `Move to ${labels.in_progress}` })}
       >
         <PlayCircle /> Move to {labels.in_progress}
       </Button>,
     );
+    if (!blocked && startsOn && criticalTotal) {
+      primary.push(<span key="starts" className="self-center text-xs text-muted-foreground">Critical items are in. {labels.in_progress} starts by itself on {fmtDate(startsOn, "d MMM yyyy")}.</span>);
+    }
     if (blocked) {
       primary.push(
         <span key="gate" id="stage-gate-help" className="self-center text-xs text-muted-foreground">
@@ -109,7 +116,7 @@ export function StageActions({
         </span>,
       );
     }
-    if (isLead) more.push({ to: "pre_engagement", title: `Back to ${labels.pre_engagement}`, description: "Use this if fieldwork started too early.", needsReason: false, cta: "Move back" });
+    if (isLead) more.push({ to: "pre_engagement", title: `Back to ${labels.pre_engagement}`, description: "Use this if fieldwork started too early. It then stays there until someone moves it forward.", needsReason: false, cta: "Move back" });
   }
   if (status === "completed" && isLead) {
     more.push({ to: "in_progress", title: `Reopen (${labels.in_progress})`, description: "The engagement goes back to execution.", needsReason: false, cta: "Reopen" });

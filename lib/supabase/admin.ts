@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
 /**
- * Service-role client. BYPASSES RLS — only use after an explicit permission
+ * Service-role client. BYPASSES RLS: only use after an explicit permission
  * check (requireAdmin / RLS-checked read with the user client) and never
  * return its raw results to the browser without filtering.
  */

@@ -98,7 +98,7 @@ export function EngagementNavList({
                         <Link
                           href={`${hrefBase}/${e.id}`}
                           aria-current={active ? "page" : undefined}
-                          aria-label={`${e.client_name} — ${e.name} (${e.code})`}
+                          aria-label={`${e.client_name}, ${e.name} (${e.code})`}
                           className={cn(
                             "block rounded-lg px-3 transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                             dense ? "py-1.5" : "py-2.5",

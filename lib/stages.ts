@@ -2,18 +2,17 @@
 // (app_settings 'stage_labels', Settings > Engagements). Client-safe.
 import type { EngagementStatus } from "./types";
 
-export type StageKey = "draft" | "awaiting_approval" | "pre_engagement" | "in_progress" | "completed" | "archived";
+export type StageKey = "draft" | "pre_engagement" | "in_progress" | "completed" | "archived";
 
 /** Main flow shown in the stepper (archived is off the flow). */
-export const STAGE_FLOW: StageKey[] = ["draft", "awaiting_approval", "pre_engagement", "in_progress", "completed"];
+export const STAGE_FLOW: StageKey[] = ["draft", "pre_engagement", "in_progress", "completed"];
 export const STAGE_KEYS: StageKey[] = [...STAGE_FLOW, "archived"];
 
 export type StageLabels = Record<StageKey, string>;
 
 /** Same as public.default_stage_labels() */
 export const DEFAULT_STAGE_LABELS: StageLabels = {
-  draft: "Draft",
-  awaiting_approval: "Approval",
+  draft: "Pre-engagement",
   pre_engagement: "Pre-execution",
   in_progress: "Execution",
   completed: "Completed",
@@ -21,16 +20,17 @@ export const DEFAULT_STAGE_LABELS: StageLabels = {
 };
 
 export const STAGE_HELP: Record<StageKey, string> = {
-  draft: "The team prepares the request list. Clients with access see the engagement as “Request in progress”.",
-  awaiting_approval: "The list waits for a partner, the team lead or a manager to approve and release it.",
-  pre_engagement: "Released to the client. Critical items must be accepted or waived before work starts.",
-  in_progress: "Work is under way; the client keeps providing information.",
+  draft: "The engagement exists, but nothing has been sent to the client. The team prepares the request list and a partner, the team lead or a manager approves it.",
+  pre_engagement: "The request list is with the client, who provides the critical items. The client is reminded before the start date.",
+  in_progress: "Starts by itself once every critical item is accepted or waived and the start date has arrived.",
   completed: "All items are accepted or N/A (or a partner / the lead completed it with a reason).",
   archived: "Closed and kept for the record.",
 };
 
-/** acceptance_review / accepted / declined are legacy values shown as Pre-execution. */
+/** Waiting for approval is still Pre-engagement: nothing has reached the client.
+ *  acceptance_review / accepted / declined are legacy values shown as Pre-execution. */
 export function stageKey(status: EngagementStatus): StageKey {
+  if (status === "awaiting_approval") return "draft";
   return status === "acceptance_review" || status === "accepted" || status === "declined" ? "pre_engagement" : status;
 }
 
@@ -50,6 +50,7 @@ export function stageLabel(status: EngagementStatus, labels: StageLabels = DEFAU
 
 /** Statuses matched by a stage filter (legacy values fold into Pre-execution). */
 export function statusesForStage(stage: StageKey): EngagementStatus[] {
+  if (stage === "draft") return ["draft", "awaiting_approval"];
   return stage === "pre_engagement" ? ["pre_engagement", "acceptance_review", "accepted", "declined"] : [stage];
 }
 

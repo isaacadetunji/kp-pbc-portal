@@ -21,7 +21,7 @@ export function isOverdue(due: string | null | undefined, status: string, waived
 }
 
 export function fmtDate(d: string | null | undefined, pattern = "d MMM yyyy"): string {
-  if (!d) return "—";
+  if (!d) return "Not set";
   try {
     return format(parseISO(d), pattern);
   } catch {
@@ -30,7 +30,7 @@ export function fmtDate(d: string | null | undefined, pattern = "d MMM yyyy"): s
 }
 
 export function fmtDateTime(d: string | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "Not set";
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Lagos",
     day: "numeric",

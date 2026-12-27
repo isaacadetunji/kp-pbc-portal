@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // exceljs is server-only and large; keep it out of the bundle graph
   serverExternalPackages: ["exceljs"],
   experimental: {
+    /* A page you just left opens again at once. Saving anything clears this. */
+    staleTimes: { dynamic: 20, static: 30 },
     // CSV/XLSX checklist imports go through a server action
     serverActions: { bodySizeLimit: "10mb" },
   },
