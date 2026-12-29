@@ -30,7 +30,7 @@ export function CalendarSync({ token: initialToken }: { token: string }) {
       await navigator.clipboard.writeText(httpsUrl);
       toast.success("Link copied");
     } catch {
-      toast.error("Could not copy — select the link and copy it manually.");
+      toast.error("Could not copy. Select the link and copy it manually.");
     }
   }
 
@@ -41,7 +41,7 @@ export function CalendarSync({ token: initialToken }: { token: string }) {
     setResetting(false);
     if (!res.ok) return toast.error(res.error);
     setToken(res.data.token);
-    toast.success("New link generated — the old one no longer works.");
+    toast.success("New link generated. The old one no longer works.");
   }
 
   return (
@@ -76,11 +76,11 @@ export function CalendarSync({ token: initialToken }: { token: string }) {
             <span className="font-medium text-foreground">Outlook desktop:</span> &ldquo;Add calendar&rdquo; → &ldquo;From Internet&rdquo; →
             paste the link.
           </p>
-          <p>It refreshes on its own every few hours — Outlook controls the exact timing. Apple and Google Calendar accept the same link.</p>
+          <p>It refreshes on its own every few hours; Outlook controls the exact timing. Apple and Google Calendar accept the same link.</p>
         </div>
 
         <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-          Private to you — anyone with this link can see your engagement dates. Don&apos;t share it.
+          Private to you: anyone with this link can see your engagement dates. Don&apos;t share it.
         </p>
 
         <div className="border-t pt-4">

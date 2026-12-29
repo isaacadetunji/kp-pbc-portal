@@ -136,11 +136,11 @@ export function BulkUploadDialog({ open, onOpenChange, isSuper }: { open: boolea
                       {rows.map((r) => (
                         <TableRow key={r.row} className={r.errors.length ? "bg-danger-soft/40" : ""}>
                           <TableCell className="font-mono text-xs">{r.row}</TableCell>
-                          <TableCell>{r.fullName || "—"}</TableCell>
-                          <TableCell className="text-xs">{r.email || "—"}</TableCell>
-                          <TableCell className="text-xs">{r.jobTitle || "—"}</TableCell>
+                          <TableCell>{r.fullName || "Not set"}</TableCell>
+                          <TableCell className="text-xs">{r.email || "Not set"}</TableCell>
+                          <TableCell className="text-xs">{r.jobTitle || "Not set"}</TableCell>
                           <TableCell className="text-xs">{r.roleValue ? ROLE_LABEL[r.roleValue] : r.role}</TableCell>
-                          <TableCell className="text-xs">{r.phone || "—"}</TableCell>
+                          <TableCell className="text-xs">{r.phone || "Not set"}</TableCell>
                           <TableCell className="text-xs">
                             {r.errors.length ? <span className="text-destructive">{r.errors.join("; ")}</span> : <span className="text-emerald-700">OK</span>}
                           </TableCell>

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { differenceInCalendarDays, parseISO } from "date-fns";
+import { lagosToday } from "@/lib/dates";
 import { emailConfig } from "@/lib/email";
+import { missingMicrosoftSettings } from "@/lib/email/microsoft";
 import { getNotificationDefaults, requireSettingsAccess } from "@/lib/settings";
 import { NotificationsSettingsForm } from "./notifications-form";
 
@@ -24,6 +27,9 @@ export default async function NotificationSettingsPage() {
           from: cfg.from,
           resendConfigured: Boolean(cfg.resendKey),
           smtpConfigured: Boolean(cfg.smtp.host),
+          missing: cfg.provider === "microsoft" ? missingMicrosoftSettings(cfg.microsoft) : [],
+          secretDaysLeft: cfg.provider === "microsoft" && cfg.microsoft.secretExpires ? differenceInCalendarDays(parseISO(cfg.microsoft.secretExpires), parseISO(lagosToday())) : null,
+          authEmails: cfg.authEmails,
           smtpSink: Boolean(cfg.smtpUrl),
           cronConfigured: cfg.cronConfigured,
           me: profile.email,

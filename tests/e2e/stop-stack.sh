@@ -5,7 +5,7 @@
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
-for s in next postgrest gotrue gateway storage smtp; do
+for s in next postgrest gotrue gateway storage smtp msgraph; do
   if pid_alive "$s"; then log "stopping $s"; fi
   stop_bg "$s"
 done

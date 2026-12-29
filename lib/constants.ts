@@ -23,15 +23,15 @@ export const ITEM_STATUS_ORDER: ItemStatus[] = [
  * values shown as Pre-execution.
  */
 export const ENGAGEMENT_STATUS: Record<EngagementStatus, { label: string; variant: BadgeVariant; step: number }> = {
-  draft: { label: "Draft", variant: "muted", step: 0 },
-  awaiting_approval: { label: "Approval", variant: "review", step: 1 },
-  pre_engagement: { label: "Pre-execution", variant: "steel", step: 2 },
-  acceptance_review: { label: "Pre-execution", variant: "steel", step: 2 },
-  accepted: { label: "Pre-execution", variant: "steel", step: 2 },
-  declined: { label: "Pre-execution", variant: "steel", step: 2 },
-  in_progress: { label: "Execution", variant: "brand", step: 3 },
-  completed: { label: "Completed", variant: "success", step: 4 },
-  archived: { label: "Archived", variant: "muted", step: 5 },
+  draft: { label: "Pre-engagement", variant: "muted", step: 0 },
+  awaiting_approval: { label: "Pre-engagement", variant: "review", step: 0 },
+  pre_engagement: { label: "Pre-execution", variant: "steel", step: 1 },
+  acceptance_review: { label: "Pre-execution", variant: "steel", step: 1 },
+  accepted: { label: "Pre-execution", variant: "steel", step: 1 },
+  declined: { label: "Pre-execution", variant: "steel", step: 1 },
+  in_progress: { label: "Execution", variant: "brand", step: 2 },
+  completed: { label: "Completed", variant: "success", step: 3 },
+  archived: { label: "Archived", variant: "muted", step: 4 },
 };
 
 export const PRIORITY: Record<ItemPriority, { label: string; variant: BadgeVariant }> = {

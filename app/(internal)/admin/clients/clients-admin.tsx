@@ -129,13 +129,13 @@ export function ClientsAdmin({
       <Alert variant={mode === "mock" ? "warning" : "info"} className="items-center">
         <Plug />
         <div className="flex-1 text-sm">
-          {mode === "mock"
-            ? "Client database: MOCK adapter with sample data. Set CLIENT_DIRECTORY_MODE=rest and the CLIENT_API_* variables to connect the real API."
-            : "Client database: connected through the REST adapter."}
-          {lastSync ? ` Last sync ${fmtDateTime(lastSync)}.` : " Not synced yet."}
+          {mode === "off" ? <><span className="font-semibold">Client register: not connected yet.</span> Add clients by hand for now. When the register is connected, clients with the same name are matched to it, not duplicated.</>
+            : mode === "mock" ? "Client register: demo mode with sample companies."
+              : "Client register: connected."}
+          {mode === "off" ? null : lastSync ? ` Last sync ${fmtDateTime(lastSync)}.` : " Not synced yet."}
           {health ? <div className="mt-1 text-xs">{health}</div> : null}
         </div>
-        <Button size="sm" variant="ghost" onClick={check}>Test connection</Button>
+        {mode === "off" ? null : <Button size="sm" variant="ghost" onClick={check}>Test connection</Button>}
       </Alert>
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -151,8 +151,8 @@ export function ClientsAdmin({
           </SelectContent>
         </Select>
         <Button variant="outline" onClick={() => setGroupDialog(true)}><Layers /> New group</Button>
-        <Button variant="outline" onClick={() => setOpen(true)}><Plus /> Manual client</Button>
-        <Button onClick={sync} disabled={busy}><RefreshCw className={busy ? "animate-spin" : ""} /> Sync from client database</Button>
+        <Button variant={mode === "off" ? "default" : "outline"} onClick={() => setOpen(true)}><Plus /> Manual client</Button>
+        {mode === "off" ? null : <Button onClick={sync} disabled={busy}><RefreshCw className={busy ? "animate-spin" : ""} /> Sync from client database</Button>}
       </div>
       <Card className="overflow-hidden">
         <Table>
@@ -184,12 +184,12 @@ export function ClientsAdmin({
                           {c.name}
                         </button>
                         {c.source === "manual" ? (
-                          <span className="ml-1.5 inline-grid size-4 shrink-0 place-items-center rounded-[3px] bg-warning-soft text-[10px] font-bold text-warning ring-1 ring-warning/20 align-middle" title="Manual — added by hand; not yet in the client database" aria-label="Manual client">M</span>
+                          <span className="ml-1.5 inline-grid size-4 shrink-0 place-items-center rounded-[3px] bg-warning-soft text-[10px] font-bold text-warning ring-1 ring-warning/20 align-middle" title="Added by hand, not yet in the client database" aria-label="Manual client">M</span>
                         ) : null}
                       </div>
                       <div className="text-xs text-muted-foreground">{c.external_id ?? "No client code"} · {cc.length} contact(s)</div>
                     </TableCell>
-                    <TableCell className="text-xs">{c.rc_number ?? "—"}<br />{c.tin ?? "—"}</TableCell>
+                    <TableCell className="text-xs">{c.rc_number ?? "Not set"}<br />{c.tin ?? "Not set"}</TableCell>
                     <TableCell>
                       <Select value={c.group_id ?? NONE} onValueChange={(v) => changeGroup(c.id, v)}>
                         <SelectTrigger className="h-8 w-44" aria-label={`Group for ${c.name}`}><SelectValue /></SelectTrigger>
@@ -199,7 +199,7 @@ export function ClientsAdmin({
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-sm whitespace-nowrap">{c.year_end_month ? `${c.year_end_day} ${MONTHS[c.year_end_month - 1]!.slice(0, 3)}` : "—"}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">{c.year_end_month ? `${c.year_end_day} ${MONTHS[c.year_end_month - 1]!.slice(0, 3)}` : "Not set"}</TableCell>
                     <TableCell>
                       <Link className="text-sm text-primary hover:underline" href={`/engagements/new?client=${c.id}`}>{engagementCounts[c.id] ?? 0} · New</Link>
                     </TableCell>
@@ -211,16 +211,16 @@ export function ClientsAdmin({
                       <TableCell colSpan={6}>
                         <div className="grid gap-4 py-2 text-sm md:grid-cols-2">
                           <div>
-                            <div className="text-xs font-semibold text-muted-foreground uppercase">Details</div>
-                            <div>{c.nature_of_business ?? "—"}</div>
+                            <div className="text-xs font-semibold text-muted-foreground">Details</div>
+                            <div>{c.nature_of_business ?? "Not set"}</div>
                             <div className="text-muted-foreground">{c.address ?? ""}</div>
                           </div>
                           <div>
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-semibold text-muted-foreground uppercase">Contacts</span>
+                              <span className="text-xs font-semibold text-muted-foreground">Contacts</span>
                               <Button size="sm" variant="ghost" onClick={() => openContact(c)}><UserPlus /> Add contact</Button>
                             </div>
-                            {cc.length === 0 ? "—" : cc.map((x) => (
+                            {cc.length === 0 ? "Not set" : cc.map((x) => (
                               <div key={x.id}>
                                 {x.full_name}{x.position ? `, ${x.position}` : ""} <span className="text-muted-foreground">{x.email}</span>
                                 {x.user_id ? <Badge variant="success" className="ml-2">Portal user</Badge> : null}
@@ -235,7 +235,7 @@ export function ClientsAdmin({
               );
             })}
             {rows.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">No clients yet. Run a sync to pull them from the client database.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">{mode === "off" ? "No clients yet. Add the first one with Manual client." : "No clients yet. Run a sync to pull them from the client database."}</TableCell></TableRow>
             ) : null}
           </TableBody>
         </Table>
@@ -253,7 +253,7 @@ export function ClientsAdmin({
                     <span>{detail.external_id ?? "No client code"}</span>
                     {detail.group_id ? <Badge variant="secondary"><Layers /> {groupName_(detail.group_id)}</Badge> : null}
                     {detail.source === "manual"
-                      ? <Badge variant="warning" title="Manual — added by hand; not yet in the client database"><span className="font-bold">M</span> Manual</Badge>
+                      ? <Badge variant="warning" title="Added by hand, not yet in the client database"><span className="font-bold">M</span> Manual</Badge>
                       : <Badge variant="muted" title="Synced from the client database">Synced</Badge>}
                     {!detail.is_active ? <Badge variant="muted">Inactive</Badge> : null}
                   </div>
@@ -274,13 +274,13 @@ export function ClientsAdmin({
                 <div className="flex-1 space-y-6 overflow-y-auto p-5">
                   {detail.nature_of_business || detail.address ? (
                     <section className="space-y-1 text-sm">
-                      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Details</h3>
+                      <h3 className="text-xs font-semibold text-muted-foreground">Details</h3>
                       {detail.nature_of_business ? <p>{detail.nature_of_business}</p> : null}
                       {detail.address ? <p className="text-muted-foreground">{detail.address}</p> : null}
                     </section>
                   ) : null}
                   <section className="space-y-2">
-                    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Users ({cc.length})</h3>
+                    <h3 className="text-xs font-semibold text-muted-foreground">Users ({cc.length})</h3>
                     {cc.length === 0 ? (
                       <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No contacts yet. Add one, then grant access from an engagement.</p>
                     ) : (
@@ -303,7 +303,7 @@ export function ClientsAdmin({
                     )}
                   </section>
                   <section className="space-y-2">
-                    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Engagements ({ee.length})</h3>
+                    <h3 className="text-xs font-semibold text-muted-foreground">Engagements ({ee.length})</h3>
                     {ee.length === 0 ? (
                       <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No engagements yet.</p>
                     ) : (

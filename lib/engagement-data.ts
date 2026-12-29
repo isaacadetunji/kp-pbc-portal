@@ -20,6 +20,8 @@ export interface EngagementBundle {
   folderProgress: FolderProgress[];
   fileCounts: Record<string, number>;
   commentCounts: Record<string, number>;
+  /** Year of the files rolled forward into each item */
+  priorYears: Record<string, number>;
   /** Assignees per request item (only items the caller can see). */
   assignees: Record<string, ItemAssignee[]>;
 }
@@ -27,12 +29,8 @@ export interface EngagementBundle {
 /** Loads everything an engagement screen needs, with the caller's RLS. */
 export async function loadEngagement(supabase: SupabaseClient, id: string): Promise<EngagementBundle | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data: engagement } = await supabase.from("engagements").select("*").eq("id", id).maybeSingle<Engagement>();
-  if (!engagement) return null;
-
-  const [client, type, folders, items, team, progress, folderProgress, files, comments, assignees] = await Promise.all([
-    supabase.from("clients").select("*").eq("id", engagement.client_id).maybeSingle<Client>(),
-    supabase.from("engagement_types").select("*").eq("id", engagement.engagement_type_id).single<EngagementType>(),
+  const [head, folders, items, team, progress, folderProgress, files, comments, assignees, carried] = await Promise.all([
+    supabase.from("engagements").select("*, client:client_id(*), type:engagement_type_id(*)").eq("id", id).maybeSingle<Engagement & { client: Client | null; type: EngagementType }>(),
     supabase.from("engagement_folders").select("*").eq("engagement_id", id).order("sort_order").order("name"),
     supabase.from("request_items").select("*").eq("engagement_id", id).order("sort_order").order("code"),
     supabase.from("engagement_team").select("team_role, profiles:user_id(id, full_name, email, app_role, phone, job_title)").eq("engagement_id", id),
@@ -41,7 +39,11 @@ export async function loadEngagement(supabase: SupabaseClient, id: string): Prom
     supabase.from("request_item_files").select("request_item_id").eq("engagement_id", id).eq("kind", "client_submission").not("submitted_at", "is", null),
     supabase.from("comments").select("request_item_id").eq("engagement_id", id).is("deleted_at", null).is("sample_line_id", null),
     supabase.from("request_item_assignees").select("request_item_id, user_id, side, assigned_by, assigned_at").eq("engagement_id", id).order("assigned_at"),
+    supabase.from("request_item_carried_files").select("request_item_id, source_year").eq("engagement_id", id),
   ]);
+  if (!head.data) return null;
+  const { client, type, ...engagement } = head.data;
+  const carriedRows = (carried.data as { request_item_id: string; source_year: number }[] | null) ?? [];
 
   const count = (rows: { request_item_id: string }[] | null) =>
     (rows ?? []).reduce<Record<string, number>>((acc, r) => {
@@ -55,10 +57,10 @@ export async function loadEngagement(supabase: SupabaseClient, id: string): Prom
   const teamRows = (team.data ?? []) as unknown as { team_role: TeamRole; profiles: Person | null }[];
 
   return {
-    engagement,
+    engagement: engagement as Engagement,
     // Clients can always read their own client record; staff can read all
-    client: client.data ?? ({ id: engagement.client_id, name: "Client" } as Client),
-    type: type.data as EngagementType,
+    client: client ?? ({ id: engagement.client_id, name: "Client" } as Client),
+    type,
     folders: (folders.data as Folder[]) ?? [],
     items: (items.data as RequestItem[]) ?? [],
     team: teamRows
@@ -67,9 +69,10 @@ export async function loadEngagement(supabase: SupabaseClient, id: string): Prom
       .sort((a, b) => roleOrder[a.team_role] - roleOrder[b.team_role] || a.full_name.localeCompare(b.full_name)),
     progress: progress.data ?? null,
     folderProgress: (folderProgress.data as FolderProgress[]) ?? [],
-    fileCounts: count(files.data as { request_item_id: string }[] | null),
+    fileCounts: count([...((files.data as { request_item_id: string }[] | null) ?? []), ...carriedRows]),
     commentCounts: count(comments.data as { request_item_id: string }[] | null),
     assignees: byItem,
+    priorYears: Object.fromEntries(carriedRows.map((r) => [r.request_item_id, r.source_year])),
   };
 }
 

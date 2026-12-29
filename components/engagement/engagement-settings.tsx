@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Building2, FolderSync, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { Building2, FolderSync, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { MatrixTable } from "@/components/dashboard/matrix-table";
+import { mergeMatrix, type NotificationMatrix } from "@/lib/jobs";
 import { NotificationSettingsFields } from "@/components/notification-settings-fields";
 import { saveEngagementNotificationSettings } from "@/lib/actions/notification-settings";
 import { changeEngagementClient, migrateEngagementStorage } from "@/lib/actions/engagements";
@@ -32,7 +35,6 @@ export function EngagementSettings({
   firmMaxMb: number;
 }) {
   const router = useRouter();
-  const [name, setName] = useState(engagement.name);
   const [start, setStart] = useState(engagement.period_start ?? "");
   const [end, setEnd] = useState(engagement.period_end);
   const [leadOnly, setLeadOnly] = useState(engagement.lead_only_acceptance);
@@ -49,7 +51,6 @@ export function EngagementSettings({
     const { error } = await createClient()
       .from("engagements")
       .update({
-        name: name.trim(),
         period_start: start || null,
         period_end: end,
         lead_only_acceptance: leadOnly,
@@ -66,7 +67,7 @@ export function EngagementSettings({
   }
 
   const [clientId, setClientId] = useState(engagement.client_id);
-  const currentClientName = clients.find((c) => c.id === clientId)?.name ?? client?.name ?? "—";
+  const currentClientName = clients.find((c) => c.id === clientId)?.name ?? client?.name ?? "Not set";
   const [moving, setMoving] = useState(false);
 
   /** Relocate stored files in resumable batches until the move is complete. */
@@ -162,7 +163,8 @@ export function EngagementSettings({
           <fieldset disabled={!canManage || busy} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="es-name">Engagement name</Label>
-              <Input id="es-name" value={name} onChange={(e) => setName(e.target.value)} required />
+              <Input id="es-name" value={engagement.name} readOnly className="bg-muted/60" />
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="size-3.5 shrink-0" aria-hidden /> <span>Locked. Rename, transfer or delete from <Link className="font-medium text-primary hover:underline" href="/dashboard/engagements">Engagements in the Dashboard</Link>, with admin approval.</span></p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -217,12 +219,18 @@ export function EngagementSettings({
 function NotificationsCard({ engagementId, canManage }: { engagementId: string; canManage: boolean }) {
   const router = useRouter();
   const [value, setValue] = useState<NotificationSettings | null>(null);
+  const [matrix, setMatrix] = useState<NotificationMatrix | null>(null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    createClient()
+    const db = createClient();
+    Promise.all([
+      db.from("app_settings").select("value").eq("key", "notification_matrix").maybeSingle(),
+      db.from("engagement_notification_settings").select("role_matrix").eq("engagement_id", engagementId).maybeSingle(),
+    ]).then(([firm, own]) => { if (live) setMatrix(mergeMatrix(firm.data?.value, own.data?.role_matrix)); });
+    db
       .from("engagement_notification_settings")
       .select("*")
       .eq("engagement_id", engagementId)
@@ -242,8 +250,12 @@ function NotificationsCard({ engagementId, canManage }: { engagementId: string; 
     if (!value) return;
     setBusy(true);
     const res = await saveEngagementNotificationSettings(engagementId, value);
+    const { error } = res.ok && matrix
+      ? await createClient().from("engagement_notification_settings").update({ role_matrix: matrix }).eq("engagement_id", engagementId)
+      : { error: null };
     setBusy(false);
     if (!res.ok) return toast.error(res.error);
+    if (error) return toast.error(friendlyError(error));
     setMissing(false);
     toast.success("Notification settings saved");
     router.refresh();
@@ -262,6 +274,7 @@ function NotificationsCard({ engagementId, canManage }: { engagementId: string; 
         {value ? (
           <form onSubmit={save} className="space-y-5">
             <NotificationSettingsFields value={value} onChange={setValue} disabled={!canManage || busy} idPrefix="eng-ns" />
+            {matrix ? <div className="space-y-2"><h3 className="text-sm font-semibold">Who in the team is notified</h3><MatrixTable value={matrix} onChange={setMatrix} disabled={!canManage || busy} idPrefix="eng-mx" /></div> : null}
             {canManage ? (
               <Button type="submit" disabled={busy}>Save notification settings</Button>
             ) : (

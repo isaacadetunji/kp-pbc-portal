@@ -33,8 +33,14 @@ function corsHeaders(req) {
   };
 }
 
-const server = http.createServer((req, res) => {
+/* GATEWAY_LATENCY_MS delays every API call, to time pages as if the database were far away. */
+const LATENCY = Number(env.GATEWAY_LATENCY_MS ?? 0);
+const LOG_CALLS = env.GATEWAY_LOG_CALLS;
+
+const server = http.createServer(async (req, res) => {
   const url = req.url ?? "/";
+  if (LOG_CALLS) fs.appendFileSync(LOG_CALLS, `${Date.now()} ${req.method} ${url.slice(0, 160)}\n`);
+  if (LATENCY && req.method !== "OPTIONS") await new Promise((r) => setTimeout(r, LATENCY));
   if (req.method === "OPTIONS") {
     res.writeHead(204, corsHeaders(req));
     return res.end();

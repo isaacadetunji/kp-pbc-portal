@@ -23,6 +23,7 @@ The first run also downloads GoTrue and PostgREST (~25 MB). Results go to
 | PostgREST | 54332 (`POSTGREST_PORT`) | Official binary (`POSTGREST_VERSION`, default v12.2.3) |
 | Storage mock | 54333 (`STORAGE_PORT`) | `services/mock-storage.mjs`, file-system backed (`$KP_E2E_STATE/storage`) |
 | SMTP sink | 54325 (`SMTP_PORT`) | `services/smtp-sink.mjs`: one `.json` and one `.eml` per message in `$KP_E2E_STATE/mail` |
+| Microsoft stand-in | 54326 (`MSGRAPH_PORT`) | `services/mock-microsoft.mjs`: Microsoft sign-in and Graph sendMail. Sign-in e-mails reach it through the real Send Email hook |
 | App | 3000 (`APP_PORT`) | `next start` |
 
 The database is built the way a hosted project would be:

@@ -3,13 +3,15 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Building2, Download, Eye, FileText, Landmark, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Building2, Download, Eye, FileText, Highlighter, Landmark, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FileUploader } from "@/components/items/file-uploader";
+import { CopyLink } from "@/components/documents/copy-link";
 import { deleteDocument } from "@/lib/actions/documents";
 import { fmtDateTime } from "@/lib/dates";
 import type { EngagementDocument } from "@/lib/types";
@@ -112,6 +114,10 @@ export function AdditionalDocuments({
                           <a href={`/api/documents/${d.id}?inline=1`} target="_blank" rel="noopener"><Eye /></a>
                         </Button>
                       ) : null}
+                      {audience === "team" && PREVIEWABLE.test(d.mime_type ?? "") ? (
+                        <Button asChild variant="ghost" size="icon-sm" title="Annotate" aria-label={`Annotate ${d.file_name}`}><Link href={`/documents/${d.id}`}><Highlighter /></Link></Button>
+                      ) : null}
+                      <CopyLink id={d.id} name={d.file_name} />
                       <Button asChild variant="ghost" size="icon-sm" aria-label={`Download ${d.file_name}`}>
                         <a href={`/api/documents/${d.id}`}><Download /></a>
                       </Button>
@@ -173,6 +179,7 @@ export function AdditionalDocuments({
                   router.refresh();
                 }}
                 compact
+                scanName={description || "Scan"}
               />
             </>
           ) : (

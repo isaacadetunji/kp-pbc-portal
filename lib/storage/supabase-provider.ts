@@ -51,7 +51,7 @@ export class SupabaseStorageProvider implements StorageProvider {
     const { error } = await this.store.move(from, to);
     if (error) {
       // Resumable/idempotent: if a previous run already moved the bytes, the
-      // source is gone and the destination exists — treat that as success.
+      // source is gone and the destination exists: treat that as success.
       const dest = await this.stat(to).catch(() => ({ exists: false }));
       if (dest.exists) return;
       throw new Error(error.message);

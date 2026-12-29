@@ -195,6 +195,30 @@ async function main() {
   }
   console.log("✓ client");
 
+  /* Dashboard: levels, a team, leave, this year's allocation and prospects */
+  for (const [email, level] of [["partner@demo.kp.test", "partner"], ["manager@demo.kp.test", "manager"], ["lead@demo.kp.test", "team_lead"], ["senior@demo.kp.test", "team_member"], ["super@demo.kp.test", "partner"]] as const) {
+    must(await admin.from("profiles").update({ staff_level: level }).eq("id", ids[email]).select("id").single(), "level");
+  }
+  const unitId = must(await admin.from("units").select("id").eq("code", "AUD").single(), "unit").id as string;
+  const { count: teamCount } = await admin.from("teams").select("id", { count: "exact", head: true });
+  if (!teamCount) {
+    must(await admin.from("teams").insert({ unit_id: unitId, name: "Team Olumide", lead_id: ids["lead@demo.kp.test"], member_ids: [ids["senior@demo.kp.test"]] }).select("id"), "team");
+    must(await admin.from("staff_leave").insert({ user_id: ids["senior@demo.kp.test"], starts_on: addDays(20), ends_on: addDays(24) }).select("id"), "leave");
+    const stages = must(await admin.from("proposal_stages").select("id, name").order("sort_order"), "stages") ?? [];
+    const industries = must(await admin.from("industries").select("id, name"), "industries") ?? [];
+    const ind = (n: string) => industries.find((i) => i.name === n)?.id ?? null;
+    must(await admin.from("proposals").insert([
+      { unit_id: unitId, entity_name: "Lekki Coastal Logistics Ltd", stage_id: stages[0]!.id, industry_id: ind("Transportation"), manager_id: ids["manager@demo.kp.test"], target_fee: 22000000, referral: "Partner network" },
+      { unit_id: unitId, entity_name: "Kudi Wallet Ltd", stage_id: stages[1]!.id, industry_id: ind("Fintech"), manager_id: ids["manager@demo.kp.test"], target_fee: 34000000, referral: "Website enquiry" },
+    ]).select("id"), "proposals");
+    const planner = await signIn("super@demo.kp.test");
+    must(await planner.rpc("save_client_allocation", { p_client_id: siblings[0]!.id, p_unit_id: unitId, p_year: new Date().getFullYear() + 1, p: {
+      partner_id: ids["partner@demo.kp.test"], manager_id: ids["manager@demo.kp.test"], lead_id: ids["lead@demo.kp.test"], member_ids: [ids["senior@demo.kp.test"]],
+      fee: 14800000, quarter: 1, starts_on: addDays(14), ends_on: addDays(60), industry_id: ind("Agriculture"), has_foreign_affiliate: true, affiliate_location: "Mauritius",
+    } }), "allocation");
+  }
+  console.log("✓ dashboard");
+
   const { count } = await admin.from("engagements").select("id", { count: "exact", head: true }).eq("client_id", client.id);
   if (count && count > 0) {
     console.log("• demo engagement already exists; skipping");
@@ -212,7 +236,7 @@ async function main() {
     await lead.rpc("create_engagement", {
       p_client_id: client.id,
       p_engagement_type_id: sa!.id,
-      p_name: `Statutory audit — FY${year}`,
+      p_name: `Statutory audit FY${year}`,
       p_period_start: `${year}-01-01`,
       p_period_end: `${year}-12-31`,
       p_lead_id: ids["lead@demo.kp.test"],
@@ -268,6 +292,17 @@ async function main() {
   must(await lead.rpc("issue_request_list", { p_engagement_id: engId }), "issue");
   console.log("✓ engagement issued");
 
+  /* Job allocation on the released engagement */
+  must(await lead.rpc("update_engagement_plan", { p_engagement_id: engId, p_patch: { planned_end: addDays(75) } }), "plan");
+  const acts = must(await lead.from("job_activities").select("id, code").eq("engagement_id", engId), "activities") as { id: string; code: string }[];
+  const plan = async (code: string, email: string, from: number, to: number, hours: number) =>
+    must(await lead.rpc("save_job_activity", { p_id: acts.find((a) => a.code === code)!.id, p: { is_active: true, owner_id: ids[email], starts_on: addDays(from), ends_on: addDays(to), planned_hours: hours } }), code);
+  await plan("PLN-05", "senior@demo.kp.test", -10, -8, 6);
+  await plan("PLN-06", "lead@demo.kp.test", -7, -6, 3);
+  await plan("PLN-07", "senior@demo.kp.test", 1, 4, 8);
+  await plan("EXE-01", "senior@demo.kp.test", 7, 9, 6);
+  await plan("EXE-09", "senior@demo.kp.test", 12, 18, 16);
+
   // Client activity
   const cfo = await signIn("cfo@demo.client.test");
   const cfoId = ids["cfo@demo.client.test"]!;
@@ -313,6 +348,10 @@ async function main() {
   }
   must(await lead.rpc("review_item", { p_item_id: byCode.get("REV-05")!.id, p_action: "not_applicable", p_note: "Cut-off covered by analytics this year." }), "na");
   console.log("✓ team review");
+
+  const worker = await signIn("senior@demo.kp.test");
+  must(await worker.rpc("work_job_activity", { p_id: acts.find((a) => a.code === "PLN-05")!.id, p_action: "complete", p_hours: 5.5 }), "job complete");
+  console.log("✓ job allocation");
 
   // Firm shares a sample selection and creates a sample schedule on REV-01
   const senior = await signIn("senior@demo.kp.test");
@@ -367,7 +406,7 @@ async function main() {
   // default and see it as "Request in progress" (team + key dates, no requests).
   const next = year + 1;
   const eng4 = must(await lead.rpc("create_engagement", {
-    p_client_id: client.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit — FY${next}`,
+    p_client_id: client.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit FY${next}`,
     p_period_start: `${next}-01-01`, p_period_end: `${next}-12-31`, p_lead_id: ids["lead@demo.kp.test"],
     p_master_item_ids: (master ?? []).map((m) => m.master_item_id), p_default_due_date: null,
     p_team: [
@@ -391,7 +430,7 @@ async function main() {
   const { data: tx } = await admin.from("engagement_types").select("id").eq("code", "TX").single();
   const { data: taxItems } = await admin.from("master_item_engagement_types").select("master_item_id").eq("engagement_type_id", tx!.id);
   const eng2 = must(await lead.rpc("create_engagement", {
-    p_client_id: siblings[0]!.id, p_engagement_type_id: tx!.id, p_name: `Tax compliance review — FY${year}`,
+    p_client_id: siblings[0]!.id, p_engagement_type_id: tx!.id, p_name: `Tax compliance review FY${year}`,
     p_period_start: `${year}-01-01`, p_period_end: `${year}-12-31`, p_lead_id: ids["lead@demo.kp.test"],
     p_master_item_ids: (taxItems ?? []).map((m) => m.master_item_id), p_default_due_date: addDays(28),
     p_team: [{ user_id: ids["senior@demo.kp.test"], team_role: "member" }],
@@ -400,7 +439,7 @@ async function main() {
 
   // Third entity: released, so the group summary shows two live entities
   const eng3 = must(await lead.rpc("create_engagement", {
-    p_client_id: siblings[1]!.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit — FY${year}`,
+    p_client_id: siblings[1]!.id, p_engagement_type_id: sa!.id, p_name: `Statutory audit FY${year}`,
     p_period_start: `${year}-01-01`, p_period_end: `${year}-12-31`, p_lead_id: ids["lead@demo.kp.test"],
     p_master_item_ids: (master ?? []).map((m) => m.master_item_id).slice(0, 25), p_default_due_date: addDays(21),
     p_team: [{ user_id: ids["manager@demo.kp.test"], team_role: "manager" }],

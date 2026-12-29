@@ -4,22 +4,44 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { normaliseRolePermissions, permissionsFor, type AppPermission, type Permissions } from "@/lib/permissions";
 import { normaliseStageLabels, type StageLabels } from "@/lib/stages";
+import type { Unit } from "@/lib/planning";
 import type { Profile } from "@/lib/types";
 
-/** Current user + profile for this request (memoised per request). */
+export interface SessionContext {
+  profile: Profile | null; aal: string; mfa_factors: number; settings: Record<string, unknown>;
+  units: Unit[]; unit_ids: string[];
+}
+
+/**
+ * Current user + profile for this request (memoised per request). One database
+ * call brings everything a page needs first (migration 0018, session_context),
+ * and the database checks the sign-in token. The older step by step lookup
+ * remains for a site whose database has not been updated yet.
+ */
 export const getSession = cache(async () => {
   const supabase = await createClient();
+  const { data: ctx, error } = await supabase.rpc("session_context");
+  if (!error) {
+    const c = ctx as SessionContext | null;
+    return { supabase, profile: c?.profile ?? null, aal: c?.aal ?? null, ctx: c };
+  }
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub as string | undefined;
-  if (!userId) return { supabase, profile: null as Profile | null, aal: null as string | null };
+  if (!userId) return { supabase, profile: null as Profile | null, aal: null as string | null, ctx: null as SessionContext | null };
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle<Profile>();
   const aal = (claimsData?.claims?.aal as string | undefined) ?? "aal1";
-  return { supabase, profile: profile ?? null, aal };
+  return { supabase, profile: profile ?? null, aal, ctx: null as SessionContext | null };
 });
 
 /** Enforce MFA for internal users where required (profile flag or firm setting). */
 async function enforceMfa(profile: Profile, aal: string | null) {
-  const { supabase } = await getSession();
+  const { supabase, ctx } = await getSession();
+  if (ctx) {
+    if (ctx.mfa_factors > 0 && aal !== "aal2") redirect("/mfa");
+    const must = profile.mfa_required || (profile.app_role !== "client" && ctx.settings["security.mfa_required_for_staff"] === true);
+    if (must && !ctx.mfa_factors) redirect("/mfa?enroll=1");
+    return;
+  }
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const verified = (factors?.totp ?? []).filter((f) => f.status === "verified");
   if (verified.length > 0 && aal !== "aal2") redirect("/mfa");
@@ -63,9 +85,10 @@ export async function requireAdmin() {
  * every permission, this only decides what the UI shows.
  */
 export const getPermissions = cache(async (): Promise<Permissions> => {
-  const { supabase, profile } = await getSession();
+  const { supabase, profile, ctx } = await getSession();
   if (!profile || !profile.is_active) return permissionsFor(null, normaliseRolePermissions(null));
   if (profile.app_role === "super_admin" || profile.app_role === "client") return permissionsFor(profile.app_role, normaliseRolePermissions(null));
+  if (ctx) return permissionsFor(profile.app_role, normaliseRolePermissions(ctx.settings.role_permissions));
   const { data } = await supabase.from("app_settings").select("value").eq("key", "role_permissions").maybeSingle();
   return permissionsFor(profile.app_role, normaliseRolePermissions(data?.value));
 });
@@ -100,7 +123,8 @@ export async function actionSuperAdmin() {
 
 /** Stage display names (Settings > Engagements). Readable by every signed-in user. */
 export const getStageLabels = cache(async (): Promise<StageLabels> => {
-  const { supabase } = await getSession();
+  const { supabase, ctx } = await getSession();
+  if (ctx) return normaliseStageLabels(ctx.settings.stage_labels);
   const { data } = await supabase.from("app_settings").select("value").eq("key", "stage_labels").maybeSingle();
   return normaliseStageLabels(data?.value);
 });

@@ -154,7 +154,7 @@ export async function createManualClient(input: z.infer<typeof manualClientSchem
     await requireClientsAction();
     const v = manualClientSchema.parse(input);
     const admin = createAdminClient();
-    // No duplicate clients (case-insensitive name) — the synced directory is the
+    // No duplicate clients (case-insensitive name): the synced directory is the
     // source of truth, so a manual add that collides is rejected with a friendly
     // message instead of a raw unique-violation.
     const { data: dupe } = await admin.from("clients").select("id").ilike("name", v.name).maybeSingle();

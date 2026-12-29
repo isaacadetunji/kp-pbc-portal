@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spin up a throwaway Postgres 16, apply Supabase stubs + migrations + seed,
-# then run the RLS/workflow test script. Usage: bash supabase/tests/run-local.sh
+# then run the RLS/workflow and Dashboard test scripts (one session: they share helpers). Usage: bash supabase/tests/run-local.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -22,6 +22,6 @@ $PSQL -f "$HERE/supabase_stubs.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do echo "-> $(basename "$f")"; $PSQL -f "$f"; done
 echo "-> seed.sql"; $PSQL -f "$ROOT/supabase/seed.sql"
 $PSQL -f "$ROOT/supabase/seed.sql"   # re-runnable
-echo "-> tests"; $PSQL -f "$HERE/rls_workflow_test.sql" >/dev/null 2>"$DATA/test.err" || { grep -v "^psql.*NOTICE:  ok" "$DATA/test.err" | tail -20; exit 1; }
+echo "-> tests"; $PSQL -f "$HERE/rls_workflow_test.sql" -f "$HERE/dashboard_test.sql" -f "$HERE/jobs_test.sql" -f "$HERE/bridge_tools_test.sql" -f "$HERE/stages_test.sql" >/dev/null 2>"$DATA/test.err" || { grep -v "^psql.*NOTICE:  ok" "$DATA/test.err" | tail -20; exit 1; }
 grep -c "NOTICE:  ok" "$DATA/test.err" | xargs -I{} echo "{} assertions passed"
 echo "ALL DATABASE TESTS PASSED"

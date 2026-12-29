@@ -14,6 +14,8 @@ export interface Mail {
   date: string;
   html: string | null;
   text: string | null;
+  via?: string;
+  saved?: boolean;
 }
 
 export function allMail(): Mail[] {
@@ -64,7 +66,7 @@ export function linksIn(mail: Mail): string[] {
 }
 
 /** The first link matching `pattern` (default: the app's /auth/confirm or GoTrue's /verify link). */
-export function extractLink(mail: Mail, pattern: RegExp = /\/auth\/confirm\?|\/auth\/v1\/verify\?/): string {
+export function extractLink(mail: Mail, pattern: RegExp = /\/auth\/continue\?|\/auth\/confirm\?|\/auth\/v1\/verify\?/): string {
   const link = linksIn(mail).find((l) => pattern.test(l));
   if (!link) throw new Error(`No link matching ${pattern} in "${mail.subject}" (${mail.file}): ${linksIn(mail).join(" | ")}`);
   return link;

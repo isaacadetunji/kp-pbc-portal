@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   CalendarDays, CheckCircle2, ChevronDown, ChevronRight, FolderPlus, ListPlus, MessageSquare, MinusCircle,
   MoreHorizontal, Paperclip, Pencil, Plus, RefreshCw, Search, Trash2, UserPlus, X,
-  ListChecks,
+  History, ListChecks,
 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CriticalBadge, ItemStatusBadge, PriorityBadge } from "@/components/status-badge";
 import { ItemDetailSheet, lockRights, type ItemPerms } from "@/components/items/item-detail-sheet";
 import { TEAM_RANK } from "@/lib/constants";
+import { RollForwardDialog } from "@/components/engagement/roll-forward";
+import type { ChecklistTemplate } from "@/lib/planning";
 import { ItemFormDialog } from "@/components/items/item-form-dialog";
 import { AssigneeAvatars, LockBadge, selectionFrom, type PersonWithRole } from "@/components/items/assignees";
 import { createClient } from "@/lib/supabase/client";
@@ -55,6 +57,8 @@ export function RequestList({
   masterOptions,
   approval,
   sampleProgress = {},
+  priorYears = {},
+  templates = [],
 }: {
   engagementId: string;
   engagementStatus: EngagementStatus;
@@ -74,6 +78,10 @@ export function RequestList({
   masterOptions: MasterOption[];
   approval?: { requestedByName?: string; requestedAt?: string | null };
   sampleProgress?: Record<string, { received: number; total: number }>;
+  /** Items filled with files rolled forward, and the year they came from */
+  priorYears?: Record<string, number>;
+  /** Checklist library for this unit */
+  templates?: ChecklistTemplate[];
 }) {
   const canEdit = perms.canEdit ?? perms.canManage;
   const [approvalDialog, setApprovalDialog] = useState<"submit" | "return" | null>(null);
@@ -101,6 +109,8 @@ export function RequestList({
   const [folderName, setFolderName] = useState("");
   const [bulkDue, setBulkDue] = useState("");
   const [masterOpen, setMasterOpen] = useState(false);
+  const [rollOpen, setRollOpen] = useState(false);
+  const [source, setSource] = useState("master");
   const [masterPick, setMasterPick] = useState<Set<string>>(new Set());
   const [masterQ, setMasterQ] = useState("");
 
@@ -120,7 +130,7 @@ export function RequestList({
       const who = (assignees[i.id] ?? []).map((a) => a.user_id);
       if (assignee !== ALL && (assignee === "__unassigned" ? who.length > 0 : !who.includes(assignee))) return false;
       if (criticalOnly && !i.is_critical) return false;
-      if (overdueOnly && !isOverdue(i.due_date, i.status)) return false;
+      if (overdueOnly && !isOverdue(i.due_date, i.status, i.is_waived)) return false;
       if (needle && !`${i.code} ${i.title} ${i.guidance ?? ""}`.toLowerCase().includes(needle)) return false;
       return true;
     });
@@ -135,9 +145,11 @@ export function RequestList({
   );
 
   const openItem = items.find((i) => i.id === openItemId) ?? null;
+  const [start, setStart] = useState<"files" | "comments">("files");
   const filtersActive = q || status !== ALL || folderFilter !== ALL || assignee !== ALL || criticalOnly || overdueOnly;
 
-  function setItemParam(id: string | null) {
+  function setItemParam(id: string | null, first: "files" | "comments" = "files") {
+    setStart(first);
     const next = new URLSearchParams(params.toString());
     if (id) next.set("item", id);
     else next.delete("item");
@@ -258,17 +270,21 @@ export function RequestList({
   }
 
   async function addMaster() {
-    const { data, error } = await supabase.rpc("add_master_items_to_engagement", {
-      p_engagement_id: engagementId,
-      p_master_item_ids: [...masterPick],
-      p_due_date: null,
-    });
+    const { data, error } = source === "master"
+      ? await supabase.rpc("add_master_items_to_engagement", { p_engagement_id: engagementId, p_master_item_ids: [...masterPick], p_due_date: null })
+      : await supabase.rpc("add_template_items", { p_engagement_id: engagementId, p_item_ids: [...masterPick], p_due_date: null });
     if (error) return toast.error(friendlyError(error));
     toast.success(`${data} standard item(s) added`);
     setMasterOpen(false);
     setMasterPick(new Set());
     refresh();
   }
+
+  const have = new Set(items.map((i) => i.code));
+  const template = templates.find((t) => t.id === source);
+  const options: MasterOption[] = template
+    ? template.items.filter((i) => !have.has(i.code)).map((i) => ({ id: i.id, code: i.code, title: i.title, category: i.folder, is_critical: i.is_critical }))
+    : masterOptions;
 
   const closed = ["completed", "archived", "declined"].includes(engagementStatus);
   // Only partner/manager/lead (or super admin) may create a locked request.
@@ -303,7 +319,7 @@ export function RequestList({
         <Alert variant="info" className="items-center">
           <ListPlus />
           <div className="flex-1">
-            <div className="font-medium">Draft request list: preparing</div>
+            <div className="font-medium">Request list: preparing</div>
             <div className="text-xs">
               Tailor the items, critical flags, folders, due dates and assignees. When it&apos;s ready, submit it for approval. The client sees nothing until a partner, the team lead or a manager approves and releases it.
             </div>
@@ -383,12 +399,11 @@ export function RequestList({
         </div>
         {canEdit && !closed ? (
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" className="h-9" onClick={() => setMasterOpen(true)} title="Add standard requests from the master checklist">
-              <ListPlus /> From template
-            </Button>
-            <Button size="sm" className="h-9" onClick={() => { setFolderName(suggestFolderName()); setThenAdd(true); setFolderDialog({ mode: "add" }); }}>
-              <FolderPlus /> New folder
-            </Button>
+            <Button size="icon" variant="outline" onClick={() => setMasterOpen(true)} title="Add standard requests from a checklist" aria-label="From template"><ListPlus /></Button>
+            {engagementStatus === "draft" || engagementStatus === "awaiting_approval" ? (
+              <Button size="icon" variant="outline" onClick={() => setRollOpen(true)} title="Roll forward files from the prior year" aria-label="Roll forward"><History /></Button>
+            ) : null}
+            <Button size="icon" onClick={() => { setFolderName(suggestFolderName()); setThenAdd(true); setFolderDialog({ mode: "add" }); }} aria-label="New folder"><FolderPlus /></Button>
           </div>
         ) : null}
       </div>
@@ -463,8 +478,8 @@ export function RequestList({
           const ids = rows.map((r) => r.id);
           const allSel = ids.length > 0 && ids.every((id) => selected.has(id));
           const someSel = ids.some((id) => selected.has(id));
-          const done = rows.filter((r) => r.status === "accepted").length;
-          const applicable = rows.filter((r) => r.status !== "not_applicable").length;
+          const done = rows.filter((r) => r.status === "accepted" && !r.is_waived).length;
+          const applicable = rows.filter((r) => r.status !== "not_applicable" && !r.is_waived).length;
           return (
             <section key={folder.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
               <header className="flex items-center gap-3 border-b bg-muted/50 px-3 py-2.5">
@@ -484,15 +499,7 @@ export function RequestList({
                   <span className="shrink-0 rounded-full border bg-card px-2 font-sans text-xs leading-5 font-medium text-muted-foreground tabular">{done}/{applicable} accepted</span>
                 </button>
                 {canEdit && !closed ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 bg-card"
-                    onClick={() => addRequestTo(folder.id, folder.name)}
-                    aria-label={`Add a request to ${folder.name}`}
-                  >
-                    <Plus /> <span>Add<span className="hidden sm:inline"> request</span></span>
-                  </Button>
+                  <Button size="icon-sm" variant="outline" className="bg-card" onClick={() => addRequestTo(folder.id, folder.name)} title="Add a request" aria-label={`Add a request to ${folder.name}`}><Plus /></Button>
                 ) : null}
                 {canEdit && !closed ? (
                   <DropdownMenu>
@@ -524,7 +531,7 @@ export function RequestList({
                       </span>
                     </li>
                     {rows.map((i) => {
-                      const overdue = isOverdue(i.due_date, i.status);
+                      const overdue = isOverdue(i.due_date, i.status, i.is_waived);
                       const rowAssignees = assignees[i.id];
                       return (
                         <li key={i.id} className={cn("flex items-start gap-3 px-3 py-3 transition-colors hover:bg-accent/30 md:items-center", selected.has(i.id) && "bg-accent/60 hover:bg-accent/60")}>
@@ -540,6 +547,7 @@ export function RequestList({
                                 <ItemStatusBadge status={i.status} />
                                 {i.is_critical ? <CriticalBadge waived={i.is_waived} /> : null}
                               </span>
+                              {priorYears[i.id] ? <Badge variant="info" className="mt-1 mr-1 rounded-md"><History /> From FY{priorYears[i.id]}</Badge> : null}
                               {sampleProgress[i.id] ? (
                                 <Badge variant="info" className="mt-1 rounded-md">
                                   <ListChecks />
@@ -573,11 +581,11 @@ export function RequestList({
                               {i.last_submitted_at ? <span className="text-subtle-foreground">Submitted {fmtDate(i.last_submitted_at, "d MMM")}</span> : null}
                               {i.accepted_at ? <span className="text-subtle-foreground">Received {fmtDate(i.accepted_at, "d MMM")}</span> : null}
                             </span>
-                            <span className="hidden items-center gap-3 text-xs text-muted-foreground md:flex">
-                              <span className="flex items-center gap-1" title="Submitted files"><Paperclip className="size-3.5" />{fileCounts[i.id] ?? 0}</span>
-                              <span className="flex items-center gap-1" title="Comments"><MessageSquare className="size-3.5" />{commentCounts[i.id] ?? 0}</span>
+                            <span className="hidden items-center text-xs text-muted-foreground md:flex">
+                              <span className="flex items-center gap-1" data-tip="Submitted files"><Paperclip className="size-3.5" />{fileCounts[i.id] ?? 0}<span className="sr-only"> submitted files</span></span>
                             </span>
                           </button>
+                          <Button size="icon-sm" variant="ghost" className="w-11 gap-1 px-1 text-xs" onClick={() => setItemParam(i.id, "comments")} title="Comments" aria-label={`Comments on ${i.title}`}><MessageSquare />{commentCounts[i.id] || null}</Button>
                         </li>
                       );
                     })}
@@ -594,6 +602,7 @@ export function RequestList({
         open={Boolean(openItem)}
         onOpenChange={(o) => !o && setItemParam(null)}
         audience="team"
+        start={start}
         userId={userId}
         engagementStatus={engagementStatus}
         perms={perms}
@@ -667,15 +676,23 @@ export function RequestList({
         </DialogContent>
       </Dialog>
 
+      {rollOpen ? <RollForwardDialog engagementId={engagementId} onClose={() => setRollOpen(false)} onDone={refresh} /> : null}
+
       <Dialog open={masterOpen} onOpenChange={setMasterOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Add standard items</DialogTitle>
-            <DialogDescription>Items from the master checklist that are not yet on this request list.</DialogDescription>
+            <DialogDescription>Standard requests that are not yet on this list.</DialogDescription>
           </DialogHeader>
-          <Input value={masterQ} onChange={(e) => setMasterQ(e.target.value)} placeholder="Search master checklist" />
+          {templates.length ? (
+            <Select value={source} onValueChange={(v) => { setSource(v); setMasterPick(new Set()); }}>
+              <SelectTrigger aria-label="Checklist"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="master">Master checklist</SelectItem>{templates.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
+            </Select>
+          ) : null}
+          <Input value={masterQ} onChange={(e) => setMasterQ(e.target.value)} placeholder="Search standard requests" />
           <ul className="max-h-[50vh] divide-y overflow-y-auto rounded-md border">
-            {masterOptions
+            {options
               .filter((m) => `${m.code} ${m.title} ${m.category}`.toLowerCase().includes(masterQ.toLowerCase()))
               .map((m) => (
                 <li key={m.id}>
@@ -691,7 +708,7 @@ export function RequestList({
                   </label>
                 </li>
               ))}
-            {masterOptions.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Every master item is already on this list.</li> : null}
+            {options.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Every item is already on this list.</li> : null}
           </ul>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setMasterOpen(false)}>Cancel</Button>

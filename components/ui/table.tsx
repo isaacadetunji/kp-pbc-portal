@@ -1,10 +1,11 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/** `cards` turns each row into a card on phones: mark cells with `label` and `card`. */
+function Table({ className, cards, ...props }: React.ComponentProps<"table"> & { cards?: boolean }) {
   return (
     <div className="relative w-full overflow-x-auto">
-      <table className={cn("w-full caption-bottom text-sm tabular-nums", className)} {...props} />
+      <table className={cn("w-full caption-bottom text-sm tabular-nums", cards && "table-cards", className)} {...props} />
     </div>
   );
 }
@@ -18,9 +19,9 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return <tr className={cn("border-b transition-colors hover:bg-accent/40 data-[state=selected]:bg-accent", className)} {...props} />;
 }
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  return <th className={cn("h-10 px-3 text-left align-middle text-2xs font-semibold tracking-[0.06em] text-muted-foreground uppercase whitespace-nowrap", className)} {...props} />;
+  return <th className={cn("h-10 px-3.5 text-left align-middle text-xs font-semibold text-muted-foreground whitespace-nowrap", className)} {...props} />;
 }
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
-  return <td className={cn("px-3 py-3 align-middle", className)} {...props} />;
+function TableCell({ className, label, card, ...props }: React.ComponentProps<"td"> & { label?: string; card?: "title" | "corner" | "wide" | "skip" }) {
+  return <td data-label={label} data-card={card} className={cn("px-3.5 py-3 align-middle", className)} {...props} />;
 }
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell };

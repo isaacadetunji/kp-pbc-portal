@@ -14,7 +14,7 @@ import type { Client, Engagement, EngagementType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
- * Fixed main flow: Draft -> Approval -> Pre-execution -> Execution -> Completed.
+ * Fixed main flow: Pre-engagement, Pre-execution, Execution, Completed.
  * Done steps are green with a check, the current step is the brand action
  * blue, upcoming steps are neutral grey, with connectors between them. Names
  * come from Settings > Engagements (stage_labels).
@@ -60,7 +60,7 @@ export function StageStepper({ status, className }: { status: Engagement["status
                     <span className="sr-only">{done ? " (done)" : isCurrent ? " (current stage)" : " (upcoming)"}</span>
                   </span>
                   <span aria-hidden className={cn("hidden text-2xs whitespace-nowrap sm:block", isCurrent ? "text-primary/80" : done ? "text-success" : "text-subtle-foreground")}>
-                    {done ? "Done" : isCurrent ? "Current stage" : "Upcoming"}
+                    {done ? "Done" : isCurrent ? (status === "awaiting_approval" ? "Waiting for approval" : "Current stage") : "Upcoming"}
                   </span>
                 </span>
               </span>
@@ -85,15 +85,15 @@ function KeyDate({ label, value }: { label: string; value: string }) {
 }
 
 export function EngagementHeader({
-  engagement, client, type, basePath, tab, tabs, actions,
+  engagement, client, type, basePath, tab, tabs, actions, onHold, comments,
 }: {
   engagement: Engagement; client: Client; type: EngagementType; basePath: string; tab: string;
-  tabs: { key: string; label: string }[]; actions?: React.ReactNode;
+  tabs: { key: string; label: string }[]; actions?: React.ReactNode; onHold?: boolean; comments?: React.ReactNode;
 }) {
   return (
     <div className="space-y-4">
       <Link href="/engagements" className="inline-flex items-center gap-1 rounded text-[13px] font-medium text-muted-foreground hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        <ArrowLeft className="size-4" aria-hidden /> All engagements
+        <ArrowLeft className="size-4" aria-hidden /> Client workspace
       </Link>
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="surface-brand flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
@@ -102,6 +102,8 @@ export function EngagementHeader({
               <span className="rounded-md border bg-card px-1.5 py-px font-mono text-[11px] font-medium text-foreground/80">{engagement.code}</span>
               <span className="font-medium">{type?.name}</span>
               <EngagementStatusBadge status={engagement.status} />
+              {onHold ? <Badge dot variant="warning">Suspended</Badge> : null}
+              {comments}
             </div>
             <h1 className="text-2xl leading-8 font-bold text-foreground sm:text-[26px]">{engagement.name}</h1>
             <div className="text-sm text-muted-foreground">

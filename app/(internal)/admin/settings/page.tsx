@@ -1,3 +1,4 @@
+import { emailConfig } from "@/lib/email";
 import type { Metadata } from "next";
 import { serverEnv } from "@/lib/env";
 import { getBrand, getUploadSettings, requireSettingsAccess } from "@/lib/settings";
@@ -26,7 +27,7 @@ export default async function SettingsPage() {
         integrations={{
           storage: env.storageProvider,
           clientDirectory: env.clientDirectoryMode,
-          email: env.emailProvider,
+          email: emailConfig().provider,
           sessionIdleMinutes: env.sessionIdleMinutes,
         }}
       />

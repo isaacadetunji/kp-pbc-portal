@@ -13,7 +13,7 @@ export async function AuthShell({ children, title, subtitle }: { children: React
           <span className="inline-flex w-fit rounded-md bg-white px-3 py-2 shadow-sm">
             <BrandLogo logoUrl={brand.logo_url} firm={brand.firm_name} className="h-8" />
           </span>
-          <div className="text-xs font-semibold tracking-[0.1em] text-white/60 uppercase">{brand.portal_name}</div>
+          <div className="text-xs font-semibold text-white/60">{brand.portal_name}</div>
         </div>
         <div className="relative z-10 max-w-md space-y-4">
           <h2 className="text-3xl leading-tight font-semibold text-balance">One secure place for every information request.</h2>
@@ -37,7 +37,7 @@ export async function AuthShell({ children, title, subtitle }: { children: React
             <BrandLogo logoUrl={brand.logo_url} firm={brand.firm_name} className="h-7" />
           </div>
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="text-2xl font-semibold">{title}</h1>
             {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
           </div>
           {children}

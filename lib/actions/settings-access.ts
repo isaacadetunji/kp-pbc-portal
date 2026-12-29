@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { actionSuperAdmin } from "@/lib/auth";
 import { APP_PERMISSIONS, normaliseRolePermissions, type RolePermissions } from "@/lib/permissions";
@@ -43,13 +43,31 @@ const labelsSchema = z.object(
 export async function saveStageLabels(input: StageLabels): Promise<ActionResult<StageLabels>> {
   try {
     const v = normaliseStageLabels(labelsSchema.parse(input));
-    const error = await upsertSetting("stage_labels", v);
+    /* The database also names the approval step, which is part of the first stage. */
+    const error = await upsertSetting("stage_labels", { ...v, awaiting_approval: v.draft });
     if (error) return { ok: false, error: friendlyError(error) };
     revalidatePath("/", "layout");
     return { ok: true, data: v };
   } catch (e) {
     return { ok: false, error: friendlyError(e) };
   }
+}
+
+export async function saveReminderDays(days: number): Promise<ActionResult> {
+  try {
+    const error = await upsertSetting("execution_reminder_days", z.number().int().min(0, "Use 0 to 60 days").max(60, "Use 0 to 60 days").parse(days));
+    if (error) return { ok: false, error: friendlyError(error) };
+    revalidatePath("/admin/settings/engagements");
+    return { ok: true, data: undefined };
+  } catch (e) {
+    return { ok: false, error: friendlyError(e) };
+  }
+}
+
+/** Called after the branding form saves, so the new name and colours show at once. */
+export async function refreshBrand(): Promise<void> {
+  await actionSuperAdmin();
+  updateTag("brand");
 }
 
 export async function saveCodeFormat(format: string): Promise<ActionResult> {

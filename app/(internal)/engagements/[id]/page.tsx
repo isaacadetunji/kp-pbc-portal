@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Lock } from "lucide-react";
 import { AdditionalDocuments } from "@/components/engagement/additional-documents";
 import { AttachmentsPanel } from "@/components/engagement/attachments-panel";
 import { EngagementCalendar } from "@/components/engagement/engagement-calendar";
@@ -11,8 +12,12 @@ import { RequestList, type MasterOption } from "@/components/engagement/request-
 import { StageActions } from "@/components/engagement/stage-actions";
 import { TeamAccess } from "@/components/engagement/team-access";
 import { loadAttachments, publicAttachment } from "@/lib/attachments";
+import { CommentButton } from "@/components/dashboard/engagement-comments";
+import { lagosToday } from "@/lib/dates";
+import { Alert } from "@/components/ui/alert";
 import { getPermissions, requireStaff } from "@/lib/auth";
 import { engagementMilestones, loadEngagement, loadClientUsers, type ClientAccessRow } from "@/lib/engagement-data";
+import { loadEngagementComments, loadTemplates } from "@/lib/planning-data";
 import { getUploadSettings } from "@/lib/settings";
 import type { ClientContact, EngagementDocument, EngagementEvent, Person } from "@/lib/types";
 
@@ -38,11 +43,11 @@ export default async function EngagementPage({
   const { id } = await params;
   const { tab: tabParam } = await searchParams;
   const { supabase, profile } = await requireStaff();
-  const bundle = await loadEngagement(supabase, id);
-  if (!bundle) notFound();
-  const { engagement, client, type, folders, items, team, progress, folderProgress, fileCounts, commentCounts, assignees } = bundle;
-
-  const [canManage, canAccept, isLead, canEdit, isTeam, upload, appPerms, clientUsers] = await Promise.all([
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const [bundle, plan, notes, canManage, canAccept, isLead, canEdit, isTeam, upload, appPerms, clientUsers] = await Promise.all([
+    loadEngagement(supabase, id),
+    supabase.from("engagement_plans").select("on_hold").eq("engagement_id", id).maybeSingle<{ on_hold: boolean }>().then((r) => r.data),
+    loadEngagementComments(supabase, [id]),
     supabase.rpc("can_manage_engagement", { p_engagement_id: id }).then((r) => Boolean(r.data)),
     supabase.rpc("can_accept_items", { p_engagement_id: id }).then((r) => Boolean(r.data)),
     supabase.rpc("is_engagement_lead", { p_engagement_id: id }).then((r) => Boolean(r.data)),
@@ -52,6 +57,8 @@ export default async function EngagementPage({
     getPermissions(),
     loadClientUsers(supabase, id),
   ]);
+  if (!bundle) notFound();
+  const { engagement, client, type, folders, items, team, progress, folderProgress, fileCounts, commentCounts, assignees, priorYears } = bundle;
   // Settings is open to any team member (they can switch the client there); the
   // non-client settings inside are still gated on canManage.
   const tabs = ALL_TABS.filter((t) => t.key !== "settings" || isTeam);
@@ -67,7 +74,7 @@ export default async function EngagementPage({
   let content: React.ReactNode = null;
 
   if (tab === "requests") {
-    const [{ data: updates }, { data: master }, { data: samples }] = await Promise.all([
+    const [{ data: updates }, { data: master }, { data: samples }, templates] = await Promise.all([
       supabase.from("v_master_updates").select("request_item_id").eq("engagement_id", id),
       canManage
         ? supabase
@@ -77,6 +84,7 @@ export default async function EngagementPage({
             .order("sort_order")
         : Promise.resolve({ data: [] }),
       supabase.from("v_sample_progress").select("request_item_id, received_lines, total_lines, na_lines").eq("engagement_id", id),
+      canEdit ? loadTemplates((engagement as unknown as { unit_id: string }).unit_id) : Promise.resolve([]),
     ]);
     const sampleProgress = Object.fromEntries(
       ((samples ?? []) as { request_item_id: string; received_lines: number; total_lines: number; na_lines: number }[]).map((s) => [
@@ -110,6 +118,8 @@ export default async function EngagementPage({
         masterUpdates={updates?.length ?? 0}
         masterOptions={masterOptions}
         sampleProgress={sampleProgress}
+        priorYears={priorYears}
+        templates={templates}
         approval={{ requestedByName: requester?.full_name, requestedAt: engagement.approval_requested_at }}
       />
     );
@@ -208,6 +218,8 @@ export default async function EngagementPage({
         basePath={base}
         tab={tab}
         tabs={tabs}
+        onHold={plan?.on_hold}
+        comments={plan ? <CommentButton engagementId={id} title={`${client.name}, ${engagement.code}`} comments={notes} userId={profile.id} readOnly={Boolean(engagement.locked_at)} /> : null}
         actions={
           <StageActions
             engagementId={id}
@@ -217,9 +229,12 @@ export default async function EngagementPage({
             isSuperAdmin={appPerms.isSuperAdmin}
             criticalOpen={criticalOpen}
             openItems={openItems}
+            startsOn={engagement.planned_start && engagement.planned_start > lagosToday() ? engagement.planned_start : null}
+            criticalTotal={items.filter((i) => i.is_critical).length}
           />
         }
       />
+      {engagement.locked_at ? <Alert variant="info"><Lock /><div>This engagement is locked. Files can be opened and downloaded, but nothing can change until an admin unlocks it in the Dashboard.</div></Alert> : null}
       <div className="pt-2">{content}</div>
     </div>
   );

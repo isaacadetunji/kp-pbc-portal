@@ -9,7 +9,17 @@ import { createClient } from "@/lib/supabase/server";
  * PKCE `code` links are handled too.
  */
 export async function GET(request: NextRequest) {
-  const url = request.nextUrl;
+  return confirm(request, request.nextUrl);
+}
+
+/** From the button on /auth/continue */
+export async function POST(request: NextRequest) {
+  const url = new URL(request.nextUrl);
+  for (const [k, v] of await request.formData()) if (typeof v === "string") url.searchParams.set(k, v);
+  return confirm(request, url);
+}
+
+async function confirm(request: NextRequest, url: URL) {
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type") as EmailOtpType | null;
   const code = url.searchParams.get("code");
@@ -38,6 +48,6 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     ok = !error;
   }
-  const dest = new URL(ok ? (type === "invite" || type === "recovery" ? "/auth/set-password" : next) : "/login?reason=link", url.origin);
-  return NextResponse.redirect(dest);
+  const dest = new URL(ok ? (type === "invite" || type === "signup" || type === "recovery" ? "/auth/set-password" : next) : "/login?reason=link", url.origin);
+  return NextResponse.redirect(dest, request.method === "POST" ? 303 : 307);
 }

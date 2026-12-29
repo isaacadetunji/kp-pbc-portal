@@ -1,17 +1,22 @@
 import "server-only";
 import net from "node:net";
 import nodemailer from "nodemailer";
+import { microsoftConfig, microsoftProvider } from "./microsoft";
 
 /**
  * E-mail provider abstraction.
  *
+ *   EMAIL_PROVIDER=microsoft  The firm's Microsoft 365 through Microsoft Graph
+ *                          (MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET, MS_MAIL_SENDER).
+ *                          Recommended for production: see docs/microsoft-365-email.md.
  *   EMAIL_PROVIDER=resend  Resend REST API (RESEND_API_KEY, EMAIL_FROM)
  *   EMAIL_PROVIDER=log     Development / tests: writes each message to the
  *                          server log. If SMTP_URL is set (e.g.
  *                          smtp://localhost:54325 for the Supabase Inbucket /
  *                          Mailpit sink) it is also delivered there over plain SMTP.
- *   EMAIL_PROVIDER=smtp    Production SMTP (Microsoft 365 / Office 365):
- *                          SMTP_HOST (smtp.office365.com), SMTP_PORT (587),
+ *   EMAIL_PROVIDER=smtp    Any SMTP server that accepts a user name and password.
+ *                          Not for Microsoft 365, which is retiring that method.
+ *                          SMTP_HOST, SMTP_PORT (587),
  *                          SMTP_SECURE (false for STARTTLS), SMTP_USER, SMTP_PASS.
  *
  * When EMAIL_PROVIDER is unset (or the legacy value "supabase"), Resend is used
@@ -24,16 +29,19 @@ export interface EmailMessage {
   text: string;
   /** Optional idempotency / tracing key (sent as a header where supported). */
   key?: string;
+  /** Holds a sign-in link or code: keep no copy in the sending mailbox. */
+  private?: boolean;
 }
 
 export interface EmailProvider {
-  name: "resend" | "log" | "smtp";
+  name: "microsoft" | "resend" | "log" | "smtp";
   send(msg: EmailMessage): Promise<{ id: string | null }>;
 }
 
 export function emailConfig() {
   const raw = (process.env.EMAIL_PROVIDER ?? "").trim().toLowerCase();
   const resendKey = process.env.RESEND_API_KEY ?? "";
+  const microsoft = microsoftConfig();
   const smtp = {
     host: process.env.SMTP_HOST ?? "",
     port: Number(process.env.SMTP_PORT ?? "587"),
@@ -41,17 +49,20 @@ export function emailConfig() {
     user: process.env.SMTP_USER ?? "",
     pass: process.env.SMTP_PASS ?? "",
   };
-  const provider: "resend" | "log" | "smtp" =
-    raw === "resend" ? "resend"
+  const provider: EmailProvider["name"] =
+    raw === "microsoft" || raw === "graph" ? "microsoft"
+      : raw === "resend" ? "resend"
       : raw === "smtp" ? "smtp"
         : raw === "log" ? "log"
           : resendKey ? "resend"
             : "log";
   return {
     provider,
-    from: process.env.EMAIL_FROM || "Kreston Pedabo Bridge <pbc@example.com>",
+    from: provider === "microsoft" ? microsoft.sender || "MS_MAIL_SENDER is missing" : process.env.EMAIL_FROM || "Kreston Pedabo Bridge <pbc@example.com>",
     replyTo: process.env.EMAIL_REPLY_TO || null,
     resendKey,
+    microsoft,
+    authEmails: Boolean(process.env.SEND_EMAIL_HOOK_SECRET),
     smtp,
     smtpUrl: process.env.SMTP_URL || null,
     cronConfigured: Boolean(process.env.CRON_SECRET),
@@ -60,6 +71,7 @@ export function emailConfig() {
 
 export function getEmailProvider(): EmailProvider {
   const cfg = emailConfig();
+  if (cfg.provider === "microsoft") return microsoftProvider(cfg.microsoft, cfg.replyTo);
   if (cfg.provider === "resend") return resendProvider(cfg.resendKey, cfg.from, cfg.replyTo);
   if (cfg.provider === "smtp") return smtpProvider(cfg.smtp, cfg.from, cfg.replyTo);
   return logProvider(cfg.from, cfg.smtpUrl);

@@ -4,7 +4,30 @@ A secure web platform for Prepared-By-Client (PBC) information requests. The fir
 
 The product is **Kreston Pedabo Bridge** (short form **Bridge**); the firm remains Kreston Pedabo. The product name is branding (`app_settings.brand.portal_name` / `product_short`) and is editable in Settings → General.
 
-**Status: Phase 1 complete, plus 1.1 and the 1.2 engagement workspace.** See [Roadmap](#roadmap) for Phases 2 and 3.
+**Status: Phase 1 complete, plus 1.1 and the 1.2 engagement workspace, and the internal Dashboard (below).** See [Roadmap](#roadmap) for Phases 2 and 3.
+
+## The Dashboard (system of record)
+
+One login, two modules. **Dashboard** (`/dashboard`) is internal: allocation, proposals, engagement creation, teams, staff and leave. **Bridge** (`/engagements`, also reachable as `/bridge`) is the client document workspace. Engagements are created in the Dashboard and flow to Bridge. Migration `20261227000015_dashboard_core.sql` carries the rules; the database enforces all of them.
+
+- **Three gates.** Account type (clients never reach the Dashboard), unit (staff see only their units; Super admins see all), then role. Existing staff were placed in Audit, the only unit switched on. New staff join automatically while one unit is on; after that an admin tags each person under **Staff & leave**.
+- **New permission: Dashboard planning** (Settings > Access; on for Admins). It covers allocation, proposals, teams, staff levels, approvals and locking, within the admin's own units. People whose level is Partner or Manager can read the planning pages.
+- **Fees never reach clients.** Clients can read their own engagement row, so fees, fee status, file and QC status, end date and comments live in `engagement_plans`, which only the team, the EQCR reviewer and planning leads can read.
+- **Field by field editing** (Settings > Dashboard). Defaults: partner, manager, EQCR and lock are admin only; team and status from the team lead up; dates, fee, fee status and file status by anyone on the engagement.
+- **Engagement rules.** The name is locked. A client cannot have two engagements of the same type and period. Rename, partner or manager transfer and delete go to an admin for approval (an admin's own apply at once). Delete hides the engagement from everyone but keeps the record. A completed engagement can be locked, after which nothing in it can change.
+- **EQCR** must be independent: the reviewer cannot be on the engagement team.
+- **Periods.** The register opens on the current half-year. Unfinished work rolls into the current quarter by itself and is marked *Rolled over*; its financial year does not change.
+- **Job allocation** (`/dashboard/jobs`, migration `20261228000016_job_allocation.sql`). Each engagement gets the unit's activity template (30 audit activities to start with, editable under Settings > Jobs & reviews). The team lead, manager, partner or an admin ticks activities into scope and sets the owner, hours and days, which must fall inside the engagement dates. The owner logs actual hours and marks the activity complete.
+- **Reviews** run team lead, manager, EQCR, partner, starting one level above whoever did the work. Only the person holding the level can approve or return. Returned work goes back to the level that returned it. A level nobody holds is recorded as skipped with the reason.
+- **The clock** (`run_job_timeline()`, called by `/api/cron/dispatch`). At the notify time on an activity's last day it moves unfinished work to review. After the review window it reminds the reviewer and warns the next level. It never approves anything. It also warns the team about client documents two days before they are due and the working day after. Alerts go out on weekdays in working hours. The Netlify schedule is now every 30 minutes.
+- **Notifications by role** (Settings > Jobs & reviews, and per engagement under Settings in Bridge). A review due to you is always sent, in the app and by e-mail.
+- **Calendar** (`/dashboard/calendar`): a **Month** view and a **Timeline** view of all your engagements, meetings and events, and the same items in the Outlook feed, now including your activities and reviews.
+- **Comments** (`engagement_comments`). An icon beside the status in the register, in the planning panel and in Bridge. Rest on it to read the latest, click to read all and add one. Firm only.
+- **Phones.** `<Table cards>` turns rows into cards below 640px: give each cell a `label` and mark the `title` and `corner` cells. Fields are 16px on touch screens so iPhones do not zoom. `app/manifest.ts` lets people add the portal to the home screen.
+- **Icon buttons** carry their name on hover and for screen readers: give a button `aria-label` or `title` and `components/hover-labels.tsx` does the rest.
+- **Speed.** Menu clicks show the page outline at once (`loading.tsx`), pages load on hover, and a page seen in the last 20 seconds opens from memory (`staleTimes`). One call, `session_context()`, replaces six lookups per page. To test with network delay run the browser tests with `GATEWAY_LATENCY_MS=60`.
+- **Activity list.** Settings, Jobs has "Download Excel" and "Upload reviewed list". An upload replaces the unit's list; a file with any error changes nothing.
+- **Client register.** With `CLIENT_DIRECTORY_MODE=rest` the hourly job also syncs clients once a day. Use `off` until the register is connected: sync buttons are hidden and clients are added by hand. `mock` loads sample companies and is for demos only.
 
 **Appearance.** The UI ships a calm, data-dense corporate theme with a light and a dark mode. The theme switch (light / dark / system) is in the top bar and defaults to following the operating system; the choice is stored in a `theme` cookie (so the server and a before-paint inline script agree and there is no flash) and mirrored to `localStorage`. All colours are CSS tokens in `app/globals.css` (`:root` for light, `.dark` for dark), so both themes stay in sync.
 
@@ -18,6 +41,15 @@ The product is **Kreston Pedabo Bridge** (short form **Bridge**); the firm remai
 | Client master data | Client database REST API behind an adapter (mock included) |
 
 ---
+
+## Bridge tools
+
+- **Scan with camera.** Next to every client submission upload. It finds the page, straightens it, removes shadows and saves one PDF. All processing happens in the browser. It needs HTTPS and camera permission; choosing a photo works without either.
+- **Reference links.** The link icon on a received file copies `/d/<id>` for a working paper. It opens only for signed-in people who may already see that file.
+- **Annotations.** `/documents/<id>` shows a PDF or image with highlights, pen marks, notes and reference tags. Marks sit on a separate layer, so the stored file never changes. Clients cannot read them. "Revert to original" hides them and "Restore" brings them back.
+- **Checklist library.** `/admin/checklist/library` holds request lists by unit and industry, typed in or uploaded from Excel (`code`, `title`, `description`, `folder`, `file_class`, `critical`, `priority`). The new engagement form proposes the list that matches the client's industry.
+- **Roll forward.** While a list is a draft or awaiting approval, accepted documents from an earlier engagement of the same client and unit can be linked in and marked received. Files are not copied and confidential (locked) requests are never offered. If either engagement moves to another client, the link is removed and the request reopens.
+- **Counts.** Waived requests no longer count as outstanding or overdue on any screen or in client reminders.
 
 ## Contents
 
@@ -101,7 +133,7 @@ Migration `20261109000010_roles_locking_client_merge.sql` carries all of the bel
 - **Assigning requests.** Optional, several people allowed, from the engagement team and/or the client users with access (**Assign to** in the request dialog and the request panel). Assignees get an *Assigned to you* notification and an **Assigned to me** filter (team list and client portal); rows show the assignees' initials.
 - **Locked requests (seniority-based).** **Lock this request** is available only to the partner, manager or team lead (ranks partner 4 > manager 3 > lead 2 > member 1); `locked_by` records who locked it. A locked request is visible to its assignees (firm and/or client), the locker, anyone ranked **strictly above** the locker, and Super admins; on the client side only to its client assignees. A locked request with no client assignee is invisible to every client user. This covers its files, comments, sample schedule, history, notifications, dashboards, the calendar, attachments/ZIP downloads, e-mails and realtime updates. Only the locker, a strict senior or a Super admin may **unlock, re-assign or re-lock** it. On unlocked requests any team member changes the firm-side assignees and any client user with access changes the client-side ones. (See Phase 1.3 above for the full seniority-override rule and the pre-migration fallback.)
 - **Request fields.** *Guidance for the client* is now **Description**; **Expected file types** is gone (the firm-wide allowed types still apply); priority is Low · Normal · Important · Urgent; **File: Permanent file / Current file** shows as a small tag on the rows.
-- **Stages.** Draft → Approval → Pre-execution → Execution → Completed (then Archived). Moving to Execution needs every critical item accepted or waived (no acceptance decision any more). Completing needs every item accepted, waived or N/A; otherwise only a partner or the team lead can complete, with a reason that is recorded. The stage bar shows done steps in green with a check, the current step in blue and the rest in grey. Stage names are editable in **Settings > Engagements** and used everywhere, including the client portal and e-mails. Older engagements in the former *Acceptance review / Accepted / Declined* states show as Pre-execution.
+- **Stages** (migration `20261230000018_stages_comments_speed.sql`). Pre-engagement (created, nothing sent to the client; waiting for approval is part of it), Pre-execution (request list with the client), Execution, Completed, then Archived. Suspended is a flag set in the Dashboard and shows in place of the stage. An engagement moves to Execution **by itself** once every critical item is accepted or waived and the planned start date has arrived; with no start date the critical items alone decide. One moved back by hand stays back. Clients and the partner, manager and team lead get one reminder about missing critical items, 10 days before the start date (Settings > Engagements; 0 switches it off). Completing needs every item accepted, waived or N/A; otherwise only a partner or the team lead can complete, with a recorded reason. Stage names are editable in **Settings > Engagements** and used everywhere.
 - **Engagement types and codes (Settings > Engagements).** Add, rename, set the code prefix and (de)activate types. The engagement code format uses tokens `{PREFIX} {YYYY} {YY} {SEQ4}` (also `{SEQ3}`, `{SEQ5}`, `{SEQ6}`, `{SEQ}`); the default `{PREFIX}-{YYYY}-{SEQ4}` gives `SA-2026-0001`. Existing codes never change.
 
 ## Checklist, bulk staff upload and e-mail notifications
@@ -196,7 +228,7 @@ Emails sent locally (invitations, magic links) appear in Inbucket at http://loca
    ```
 3. **Auth settings.** Disable public sign-ups (invite only). Set the Site URL to your production URL and add `https://YOUR_DOMAIN/**` to redirect URLs. Set the minimum password length to 10. Enable TOTP MFA.
 4. **Email templates.** Paste the three files in `supabase/templates/` into Auth > Email Templates (Invite, Magic Link, Reset Password). They link to `/auth/confirm` with a token hash, which server-side auth needs.
-5. **SMTP.** Auth > SMTP: use a firm mailbox (e.g. Microsoft 365 `smtp.office365.com:587` with a licensed shared mailbox) so emails come from the firm's domain.
+5. **Sign-in e-mails.** Send them from the firm's Outlook mailbox with the Send Email hook: see [docs/microsoft-365-email.md](docs/microsoft-365-email.md). Until then Supabase sends a few per hour itself. Do not use `smtp.office365.com` with a password, because Microsoft is retiring it.
 6. **Realtime.** The migration adds the tables to the `supabase_realtime` publication. Confirm it under Database > Replication.
 7. **Storage.** The migration creates the private `pbc-files` bucket. Set the bucket's file size limit to match the portal setting.
 
@@ -213,7 +245,7 @@ Emails sent locally (invitations, magic links) appear in Inbucket at http://loca
 
 **3. Notification e-mails and the scheduler**
 
-1. E-mail provider: set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend, e.g. `Kreston Pedabo Bridge <pbc@krestonpedabo.com>`). Optional `EMAIL_REPLY_TO`. With `EMAIL_PROVIDER=log` (development) messages are written to the server log, and also sent over plain SMTP to `SMTP_URL` if set (e.g. `smtp://localhost:54325`, the local Supabase Inbucket, so they show at http://localhost:54324).
+1. E-mail provider: use `EMAIL_PROVIDER=microsoft` for the firm's Outlook mailbox ([docs/microsoft-365-email.md](docs/microsoft-365-email.md)). Alternatives: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend, e.g. `Kreston Pedabo Bridge <pbc@krestonpedabo.com>`). Optional `EMAIL_REPLY_TO`. With `EMAIL_PROVIDER=log` (development) messages are written to the server log, and also sent over plain SMTP to `SMTP_URL` if set (e.g. `smtp://localhost:54325`, the local Supabase Inbucket, so they show at http://localhost:54324).
 2. Set `CRON_SECRET` (e.g. `openssl rand -hex 32`) in the app's environment. `POST /api/cron/dispatch` with `Authorization: Bearer $CRON_SECRET` sends pending instant e-mails and the reminders due now. It returns a JSON summary.
 3. Schedule it hourly with **one** of:
    - **Netlify**: `netlify/functions/dispatch.mts` is a scheduled function (`@hourly`). It uses the site `URL` (or `SITE_URL`) and the same `CRON_SECRET`. It runs on published deploys only.
@@ -336,7 +368,7 @@ lib/
   integrations/client-directory/   ClientDirectory interface + mock + REST adapter + sync
   storage/               StorageProvider interface + Supabase provider (+ SharePoint stub)
   supabase/              browser, server and admin clients
-  email/                 provider (Resend / log + SMTP sink), branded templates, dispatcher
+  email/                 providers (Microsoft 365, Resend, SMTP, log), sign-in e-mail hook, branded templates, dispatcher
 supabase/
   migrations/            schema, RLS, workflow functions, audit, views
   seed.sql               engagement types, categories, master checklist

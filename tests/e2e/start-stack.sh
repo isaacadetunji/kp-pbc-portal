@@ -54,7 +54,15 @@ SESSION_IDLE_MINUTES=30
 STORAGE_PROVIDER=supabase
 SUPABASE_STORAGE_BUCKET=$STORAGE_BUCKET
 CLIENT_DIRECTORY_MODE=mock
-EMAIL_PROVIDER=supabase
+EMAIL_PROVIDER=microsoft
+MS_TENANT_ID=kp-test-tenant
+MS_CLIENT_ID=kp-test-app
+MS_CLIENT_SECRET=kp-test-secret
+MS_CLIENT_SECRET_EXPIRES=$(date -u -d '+30 days' +%F 2>/dev/null || date -u -v+30d +%F)
+MS_MAIL_SENDER=bridge@kp.test
+MS_LOGIN_URL=http://127.0.0.1:$MSGRAPH_PORT
+MS_GRAPH_URL=http://127.0.0.1:$MSGRAPH_PORT
+SEND_EMAIL_HOOK_SECRET=$HOOK_SECRET
 DEMO_PASSWORD="$DEMO_PASSWORD"
 EOF
 
@@ -63,6 +71,8 @@ check_free() { port_open "$1" && ! pid_alive "$2" && die "port $1 (for $2) is al
 # --- SMTP sink, storage mock, gateway --------------------------------------------------
 check_free "$SMTP_PORT" smtp
 start_bg smtp env SMTP_PORT="$SMTP_PORT" MAIL_DIR="$MAIL_DIR" node "$E2E_DIR/services/smtp-sink.mjs"
+check_free "$MSGRAPH_PORT" msgraph
+start_bg msgraph env MSGRAPH_PORT="$MSGRAPH_PORT" MAIL_DIR="$MAIL_DIR" node "$E2E_DIR/services/mock-microsoft.mjs"
 check_free "$STORAGE_PORT" storage
 start_bg storage env STORAGE_PORT="$STORAGE_PORT" STORAGE_DIR="$STORAGE_DIR" JWT_SECRET="$JWT_SECRET" node "$E2E_DIR/services/mock-storage.mjs"
 check_free "$GATEWAY_PORT" gateway
@@ -101,6 +111,7 @@ check_free "$GOTRUE_PORT" gotrue
     GOTRUE_MAILER_SUBJECTS_RECOVERY="Reset your PBC Portal password" \
     GOTRUE_RATE_LIMIT_EMAIL_SENT=100000 GOTRUE_RATE_LIMIT_VERIFY=100000 GOTRUE_RATE_LIMIT_TOKEN_REFRESH=100000 \
     GOTRUE_RATE_LIMIT_OTP=100000 GOTRUE_RATE_LIMIT_SSO=100000 GOTRUE_RATE_LIMIT_ANONYMOUS_USERS=100000 \
+    GOTRUE_HOOK_SEND_EMAIL_ENABLED=true GOTRUE_HOOK_SEND_EMAIL_URI="$APP_URL/api/auth/email" GOTRUE_HOOK_SEND_EMAIL_SECRETS="$HOOK_SECRET" \
     GOTRUE_LOG_LEVEL="${GOTRUE_LOG_LEVEL:-info}" \
     ./auth serve
 )

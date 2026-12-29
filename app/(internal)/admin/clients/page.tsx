@@ -21,7 +21,7 @@ export default async function ClientsPage() {
   const engCount = engagements.reduce<Record<string, number>>((a, e) => ((a[e.client_id] = (a[e.client_id] ?? 0) + 1), a), {});
   return (
     <div className="space-y-6">
-      <PageHeader title="Clients" description="Client master data synced from the firm's client database. Group related entities so one client login can cover several of them." />
+      <PageHeader title="Clients" description="The firm's client records. Group related entities so one client login can cover several of them." />
       <ClientsAdmin
         clients={(clients as Client[]) ?? []}
         contacts={(contacts as ClientContact[]) ?? []}

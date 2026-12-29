@@ -345,7 +345,7 @@ export function SampleSchedulePanel({
                             {l.status === "queried" && l.status_note ? (
                               <p className="rounded-md bg-warning-soft px-2 py-1.5 text-xs text-warning">Query: {l.status_note}</p>
                             ) : null}
-                            <div className="text-xs font-semibold text-muted-foreground uppercase">Supporting documents · line {l.line_no}</div>
+                            <div className="text-xs font-semibold text-muted-foreground">Supporting documents · line {l.line_no}</div>
                             {lf.length === 0 ? <p className="text-xs text-muted-foreground">No documents yet.</p> : null}
                             <ul className="space-y-1.5">
                               {lf.map((f) => (
@@ -385,7 +385,7 @@ export function SampleSchedulePanel({
                             ) : null}
                           </div>
                           <div>
-                            <div className="mb-2 text-xs font-semibold text-muted-foreground uppercase">Conversation on line {l.line_no}</div>
+                            <div className="mb-2 text-xs font-semibold text-muted-foreground">Conversation on line {l.line_no}</div>
                             <CommentThread itemId={itemId} userId={userId} audience={audience} team={team} sampleLineId={l.id} compact canPost={canComment} />
                           </div>
                         </div>

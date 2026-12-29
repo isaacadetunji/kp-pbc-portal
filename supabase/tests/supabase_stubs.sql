@@ -23,6 +23,10 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 $$;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 
+create table if not exists auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade, status text not null default 'unverified'
+);
+
 create table if not exists storage.buckets (
   id text primary key, name text not null, public boolean default false,
   file_size_limit bigint, allowed_mime_types text[]

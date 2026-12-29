@@ -21,7 +21,7 @@ function Stat({
           <div className="eyebrow">{label}</div>
           {Icon ? <Icon className="size-4 text-subtle-foreground" /> : null}
         </div>
-        <div className={cn("font-display leading-none font-bold tracking-[-0.02em] tabular", emphasis ? "text-[40px]" : "text-[34px]", meter !== undefined && progressTextClass(meter))}>{value}</div>
+        <div className={cn("font-display leading-none font-bold tabular", emphasis ? "text-[40px]" : "text-[34px]", meter !== undefined && progressTextClass(meter))}>{value}</div>
         {meter !== undefined ? <Progress value={meter} tone="auto" label={label} /> : null}
         {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
       </CardContent>

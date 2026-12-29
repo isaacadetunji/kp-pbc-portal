@@ -16,7 +16,7 @@ Use this for a quick assessment environment. Production guidance remains in the 
 5. Email templates are OPTIONAL. The portal works with Supabase's default emails. New free-tier projects can only edit templates after a custom SMTP server is set up (Authentication > Emails > SMTP Settings); once it is, you may paste supabase/templates/invite.html, magic_link.html and recovery.html for branded emails.
 6. Project Settings > API: copy the URL, anon key and service_role key.
 
-Emails: the free built-in mailer only sends a few emails per hour. For testing with real colleagues, set Authentication > SMTP to a firm mailbox.
+Emails: the free built-in mailer only sends a few emails per hour. For testing with real colleagues, connect the firm's Outlook mailbox: see microsoft-365-email.md.
 
 ## 2. Demo data (optional, recommended for assessment)
 Create `.env.local` with the three Supabase values, then:
@@ -43,7 +43,7 @@ Make the repository **private**.
    | SUPABASE_SERVICE_ROLE_KEY | from Supabase (mark as secret) |
    | NEXT_PUBLIC_SITE_URL | https://YOUR-SITE.netlify.app |
    | NEXT_PUBLIC_FIRM_NAME | Kreston Pedabo |
-   | CLIENT_DIRECTORY_MODE | mock |
+   | CLIENT_DIRECTORY_MODE | off (until the client register is connected, then rest) |
    | STORAGE_PROVIDER | supabase |
    | SUPABASE_STORAGE_BUCKET | pbc-files |
 3. Deploy. Then put the final Netlify URL into Supabase Site URL / Redirect URLs (step 1.4) if it changed.

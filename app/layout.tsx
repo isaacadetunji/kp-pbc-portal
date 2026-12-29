@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/public-sans";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { HoverLabels } from "@/components/hover-labels";
 import { getBrand } from "@/lib/settings";
 
 // Branding comes from the database, so every page renders per request.
@@ -14,6 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: `${brand.portal_name} · ${brand.firm_name}`, template: `%s · ${brand.portal_name}` },
     description: `${brand.firm_name} secure client information request portal`,
     robots: { index: false, follow: false },
+    icons: { icon: [{ url: "/icons/icon-32.png", sizes: "32x32" }, { url: "/icons/icon-192.png", sizes: "192x192" }], apple: "/icons/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: brand.product_short || "Bridge", statusBarStyle: "default" },
   };
 }
 
@@ -43,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-dvh">
         {children}
+        <HoverLabels />
         <Toaster position="top-right" richColors closeButton theme="system" />
       </body>
     </html>

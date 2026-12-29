@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { saveCodeFormat, saveEngagementType, saveStageLabels } from "@/lib/actions/settings-access";
+import { saveCodeFormat, saveEngagementType, saveReminderDays, saveStageLabels } from "@/lib/actions/settings-access";
 import {
   CODE_TOKENS, DEFAULT_CODE_FORMAT, DEFAULT_STAGE_LABELS, STAGE_FLOW, STAGE_HELP, formatCode, validCodeFormat, type StageKey, type StageLabels,
 } from "@/lib/stages";
@@ -20,11 +20,12 @@ import type { EngagementType } from "@/lib/types";
 type TypeDraft = { id?: string; code: string; name: string; codePrefix: string; isActive: boolean };
 
 export function EngagementSettingsAdmin({
-  labels: initialLabels, types, codeFormat, usage,
-}: { labels: StageLabels; types: EngagementType[]; codeFormat: string; usage: Record<string, number> }) {
+  labels: initialLabels, types, codeFormat, usage, reminderDays,
+}: { labels: StageLabels; types: EngagementType[]; codeFormat: string; usage: Record<string, number>; reminderDays: number }) {
   const router = useRouter();
   const [labels, setLabels] = useState<StageLabels>(initialLabels);
   const [savedLabels, setSavedLabels] = useState<StageLabels>(initialLabels);
+  const [days, setDays] = useState(String(reminderDays));
   const [fmt, setFmt] = useState(codeFormat);
   const [savedFmt, setSavedFmt] = useState(codeFormat);
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,6 +44,14 @@ export function EngagementSettingsAdmin({
     setSavedLabels(res.data);
     setLabels(res.data);
     toast.success("Stage names saved");
+    router.refresh();
+  }
+  async function saveDays() {
+    setBusy("days");
+    const res = await saveReminderDays(Number(days));
+    setBusy(null);
+    if (!res.ok) return toast.error(res.error);
+    toast.success(Number(days) ? `Clients are reminded ${days} days before the start date` : "The reminder before the start date is off");
     router.refresh();
   }
   async function saveFmt() {
@@ -83,7 +92,7 @@ export function EngagementSettingsAdmin({
             {[...STAGE_FLOW, "archived" as StageKey].map((k, i) => (
               <li key={k} className="grid gap-2 sm:grid-cols-[2rem_14rem_minmax(0,1fr)] sm:items-center">
                 <span className="hidden size-7 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground sm:grid" aria-hidden>
-                  {k === "archived" ? "–" : i + 1}
+                  {k === "archived" ? "" : i + 1}
                 </span>
                 <div className="space-y-1">
                   <Label htmlFor={`stage-${k}`} className="sr-only">Name for stage {i + 1}</Label>
@@ -107,6 +116,17 @@ export function EngagementSettingsAdmin({
             </Button>
             <Button variant="ghost" onClick={() => setLabels(DEFAULT_STAGE_LABELS)} disabled={busy !== null}>Restore defaults</Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Reminder before work starts</CardTitle>
+          <CardDescription>In {labels.pre_engagement}, the client and the team are reminded once about critical items that are still missing. Use 0 to switch it off.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-2">
+          <div className="space-y-2"><Label htmlFor="reminder-days">Days before the start date</Label><Input id="reminder-days" type="number" min={0} max={60} className="w-32" value={days} onChange={(e) => setDays(e.target.value)} /></div>
+          <Button onClick={saveDays} disabled={busy !== null || days === "" || Number(days) === reminderDays}>{busy === "days" ? <Loader2 className="animate-spin" /> : null} Save</Button>
         </CardContent>
       </Card>
 

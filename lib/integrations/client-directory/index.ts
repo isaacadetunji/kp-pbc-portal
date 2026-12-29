@@ -6,7 +6,7 @@ import type { ClientDirectory } from "./types";
 
 export type { ClientDirectory, DirectoryClient, DirectoryContact } from "./types";
 
-/** Returns the configured client directory (CLIENT_DIRECTORY_MODE=mock|rest). */
+/** Returns the configured client directory (CLIENT_DIRECTORY_MODE=off|mock|rest). */
 export function getClientDirectory(): ClientDirectory {
   const env = serverEnv();
   if (env.clientDirectoryMode === "rest") {
@@ -22,5 +22,6 @@ export function getClientDirectory(): ClientDirectory {
       fieldMap: process.env.CLIENT_API_FIELD_MAP,
     });
   }
+  if (env.clientDirectoryMode === "off") throw new Error("The client register is not connected yet");
   return new MockClientDirectory();
 }

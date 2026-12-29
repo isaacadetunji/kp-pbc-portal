@@ -48,7 +48,7 @@ async function staleRows(
 
 /**
  * Physically relocate one batch of an engagement's already-stored objects into
- * its (new) client's folder. Resumable and idempotent — the client loops this
+ * its (new) client's folder. Resumable and idempotent: the client loops this
  * until `done` so a long move never hits a serverless timeout. The per-file
  * order is MOVE-then-DB-update: if a run crashes between the two, the next run's
  * provider.move() sees source-gone + destination-present and returns, so the DB
@@ -79,7 +79,7 @@ export async function migrateEngagementStorage(
     const errors: string[] = [];
     for (const row of batch) {
       const np = relocatePath(row.storage_path, code, newRoot);
-      if (!np) continue; // cannot map safely — leave it alone
+      if (!np) continue; // cannot map safely: leave it alone
       try {
         await provider.move(row.storage_path, np); // move bytes FIRST
         const { error } = await admin.from(row.table).update({ storage_path: np }).eq("id", row.id); // THEN record

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronDown, ChevronRight, MessageSquare, Paperclip, Search, ShieldAlert, UserCheck, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, MessageSquare, Paperclip, ScanLine, Search, ShieldAlert, Upload, UserCheck, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -16,13 +17,15 @@ import { progressTextClass } from "@/lib/progress";
 import { cn, pct } from "@/lib/utils";
 
 type View = "todo" | "submitted" | "queried" | "complete" | "all";
+// Waived items are no longer needed, so they never count as outstanding.
+const done = (i: RequestItem) => i.is_waived || i.status === "accepted" || i.status === "not_applicable";
 // Outstanding = still to provide (requested only); Queried = action needed, shown
 // as its own tab so queried items are not double-counted under Outstanding.
 const VIEWS: { key: View; label: string; match: (i: RequestItem) => boolean }[] = [
-  { key: "todo", label: "Outstanding", match: (i) => i.status === "requested" },
-  { key: "submitted", label: "Submitted", match: (i) => i.status === "submitted" || i.status === "under_review" },
-  { key: "queried", label: "Queried", match: (i) => i.status === "queried" },
-  { key: "complete", label: "Complete", match: (i) => i.status === "accepted" || i.status === "not_applicable" },
+  { key: "todo", label: "Outstanding", match: (i) => !i.is_waived && i.status === "requested" },
+  { key: "submitted", label: "Submitted", match: (i) => !done(i) && (i.status === "submitted" || i.status === "under_review") },
+  { key: "queried", label: "Queried", match: (i) => !i.is_waived && i.status === "queried" },
+  { key: "complete", label: "Complete", match: done },
   { key: "all", label: "All", match: () => true },
 ];
 
@@ -39,7 +42,7 @@ const STATUS_RANK: Record<RequestItem["status"], number> = {
 };
 
 export function PortalRequestList({
-  engagementId, engagementStatus, items, folders, team, clientUsers = [], assignees = {}, progress, fileCounts, commentCounts, userId, upload,
+  engagementId, engagementStatus, items, folders, team, clientUsers = [], assignees = {}, progress, fileCounts, commentCounts, userId, upload, priorYears = {},
 }: {
   engagementId: string;
   engagementStatus: EngagementStatus;
@@ -54,12 +57,15 @@ export function PortalRequestList({
   commentCounts: Record<string, number>;
   userId: string;
   upload: { allowedExtensions: string[]; maxFileMb: number };
+  /** Items filled with files rolled forward, and the year they came from */
+  priorYears?: Record<string, number>;
 }) {
+  const canSubmit = !["completed", "archived", "declined"].includes(engagementStatus);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const todoCount = items.filter(VIEWS[0]!.match).length; // Outstanding (requested)
-  const queriedCount = items.filter((i) => i.status === "queried").length;
+  const queriedCount = items.filter(VIEWS[2]!.match).length;
   const actionNeeded = todoCount + queriedCount; // everything still needing the client
   const [view, setView] = useState<View>(todoCount > 0 ? "todo" : queriedCount > 0 ? "queried" : "all");
   const [q, setQ] = useState("");
@@ -71,10 +77,12 @@ export function PortalRequestList({
   const mineCount = items.filter(isMine).length;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(params.get("item"));
+  const [start, setStart] = useState<"files" | "scan" | "comments">("files");
 
   useEffect(() => setOpenId(params.get("item")), [params]);
 
-  function openItem(id: string | null) {
+  function openItem(id: string | null, first: typeof start = "files") {
+    setStart(first);
     const next = new URLSearchParams(params.toString());
     if (id) next.set("item", id);
     else next.delete("item");
@@ -223,8 +231,8 @@ export function PortalRequestList({
 
       {groups.map(({ folder, items: rows, all }) => {
         const isCollapsed = collapsed.has(folder.id);
-        const done = all.filter((i) => i.status === "accepted").length;
-        const applicable = all.filter((i) => i.status !== "not_applicable").length;
+        const counted = all.filter((i) => i.status !== "not_applicable" && !i.is_waived);
+        const complete = counted.filter((i) => i.status === "accepted").length;
         return (
           <section key={folder.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
             <button
@@ -234,15 +242,15 @@ export function PortalRequestList({
             >
               {isCollapsed ? <ChevronRight className="size-4 text-muted-foreground" /> : <ChevronDown className="size-4 text-muted-foreground" />}
               <span className="flex-1 font-display text-sm font-semibold">{folder.name}</span>
-              <span className="rounded-full border bg-card px-2 text-xs leading-5 font-medium text-muted-foreground tabular">{done}/{applicable} complete</span>
+              <span className="rounded-full border bg-card px-2 text-xs leading-5 font-medium text-muted-foreground tabular">{complete}/{counted.length} complete</span>
             </button>
             {!isCollapsed ? (
               <ul className="divide-y">
                 {rows.map((i) => {
-                  const overdue = isOverdue(i.due_date, i.status);
+                  const overdue = isOverdue(i.due_date, i.status, i.is_waived);
                   return (
-                    <li key={i.id}>
-                      <button onClick={() => openItem(i.id)} className="group flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent/40">
+                    <li key={i.id} className="group flex items-start gap-1 pr-2 transition-colors hover:bg-accent/40 sm:items-center sm:pr-3">
+                      <button onClick={() => openItem(i.id)} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 text-left">
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             {i.is_locked ? <LockBadge /> : null}
@@ -251,7 +259,7 @@ export function PortalRequestList({
                           </div>
                           {i.guidance ? <p className="line-clamp-2 text-xs text-muted-foreground">{i.guidance}</p> : null}
                           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                            <ItemStatusBadge status={i.status} audience="client" />
+                            {i.is_waived && i.status !== "accepted" ? <Badge variant="muted">No longer needed</Badge> : <ItemStatusBadge status={i.status} audience="client" />}
                             {i.due_date ? (
                               <span className="flex items-center gap-1 tabular">
                                 <CalendarDays className="size-3 text-muted-foreground" />
@@ -265,13 +273,25 @@ export function PortalRequestList({
                               </span>
                             ) : null}
                             {fmtRequested(i) ? <span className="tabular text-subtle-foreground">{fmtRequested(i)}</span> : null}
+                            {i.last_submitted_at ? <span className="tabular text-subtle-foreground">Submitted {fmtDate(i.last_submitted_at, "d MMM")}</span> : null}
+                            {i.accepted_at ? <span className="tabular text-subtle-foreground">Received {fmtDate(i.accepted_at, "d MMM")}</span> : null}
+                            {priorYears[i.id] ? <Badge variant="info">From FY{priorYears[i.id]}</Badge> : null}
                             {fileCounts[i.id] ? <span className="flex items-center gap-1"><Paperclip className="size-3" />{fileCounts[i.id]}</span> : null}
-                            {commentCounts[i.id] ? <span className="flex items-center gap-1"><MessageSquare className="size-3" />{commentCounts[i.id]}</span> : null}
                             {assignees[i.id]?.length ? <AssigneeAvatars assignees={assignees[i.id]} people={people} /> : null}
                           </div>
                         </div>
-                        <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                       </button>
+                      <div className="flex shrink-0 flex-col pt-2 sm:flex-row sm:pt-0">
+                        {canSubmit && !i.is_waived && ["requested", "queried", "submitted"].includes(i.status) ? (
+                          <>
+                            <Button size="icon" variant="ghost" className="text-primary" onClick={() => openItem(i.id)} title="Submit files" aria-label={`Submit files for ${i.title}`}><Upload /></Button>
+                            {upload.allowedExtensions.includes("pdf") ? <Button size="icon" variant="ghost" className="text-primary" onClick={() => openItem(i.id, "scan")} title="Scan with camera" aria-label={`Scan for ${i.title}`}><ScanLine /></Button> : null}
+                          </>
+                        ) : null}
+                        <Button size="icon" variant="ghost" className="relative" onClick={() => openItem(i.id, "comments")} title={commentCounts[i.id] ? `Comments (${commentCounts[i.id]})` : "Comments"} aria-label={`Comments on ${i.title}`}>
+                          <MessageSquare />{commentCounts[i.id] ? <span aria-hidden className="absolute top-0.5 right-0 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] leading-4 font-bold text-primary-foreground">{commentCounts[i.id]}</span> : null}
+                        </Button>
+                      </div>
                     </li>
                   );
                 })}
@@ -286,6 +306,7 @@ export function PortalRequestList({
         open={Boolean(open)}
         onOpenChange={(o) => !o && openItem(null)}
         audience="client"
+        start={start}
         userId={userId}
         engagementStatus={engagementStatus}
         perms={{ canManage: false, canAccept: false, isLead: false }}

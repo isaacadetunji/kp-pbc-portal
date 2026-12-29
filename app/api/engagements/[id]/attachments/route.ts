@@ -18,7 +18,7 @@ function csvCell(v: unknown) {
 
 function manifest(rows: AttachmentRow[], missing: Set<string>) {
   const head = ["Path in ZIP", "File name", "Type", "Folder", "Request", "Request title", "Version", "Latest", "Sample line", "Uploaded by", "Uploaded at", "Size (bytes)", "SHA-256", "Description", "Status"];
-  const type = { submission: "Client submission", sample: "Sample support", firm_document: "Firm document", additional: "Additional document" } as const;
+  const type = { submission: "Client submission", sample: "Sample support", firm_document: "Firm document", additional: "Additional document", prior_year: "Rolled forward" } as const;
   const lines = rows.map((r) =>
     [r.zip_path, r.file_name, type[r.kind], r.folder_name, r.item_code, r.item_title, r.version_no, r.latest ? "yes" : "no", r.line_no,
       r.uploaded_by_name, r.uploaded_at, r.size_bytes, r.sha256, r.description, missing.has(r.id) ? "MISSING FROM STORAGE" : "ok"].map(csvCell).join(","),

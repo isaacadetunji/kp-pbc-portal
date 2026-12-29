@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
@@ -30,10 +31,15 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** Branding is needed before sign-in (login page), so it is read with the
  *  service role. It contains no sensitive data. */
+const readBrand = unstable_cache(async () => {
+  const { data, error } = await createAdminClient().from("app_settings").select("value").eq("key", "brand").maybeSingle();
+  if (error) throw error;
+  return (data?.value as Partial<BrandSettings> | undefined) ?? {};
+}, ["brand"], { tags: ["brand"], revalidate: 300 });
+
 export const getBrand = cache(async (): Promise<BrandSettings> => {
   try {
-    const { data } = await createAdminClient().from("app_settings").select("value").eq("key", "brand").maybeSingle();
-    const v = { ...DEFAULT_BRAND, ...((data?.value as Partial<BrandSettings>) ?? {}) };
+    const v = { ...DEFAULT_BRAND, ...(await readBrand()) };
     if (!HEX.test(v.primary)) v.primary = DEFAULT_BRAND.primary;
     if (!HEX.test(v.accent)) v.accent = DEFAULT_BRAND.accent;
     return v;

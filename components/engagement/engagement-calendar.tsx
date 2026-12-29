@@ -293,7 +293,7 @@ export function EngagementCalendar({
               {upcoming.map((en) => (
                 <li key={en.key} className="flex gap-3">
                   <div className="w-11 shrink-0 rounded-md border bg-card py-1 text-center">
-                    <div className="text-[10px] font-semibold text-muted-foreground uppercase">{format(parseISO(en.date), "MMM")}</div>
+                    <div className="text-[10px] font-semibold text-muted-foreground">{format(parseISO(en.date), "MMM")}</div>
                     <div className="text-base leading-tight font-semibold tabular">{format(parseISO(en.date), "d")}</div>
                   </div>
                   <div className="min-w-0 flex-1 text-sm">
