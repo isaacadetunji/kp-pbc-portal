@@ -19,12 +19,28 @@ test.describe("auth", () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
+  test("a forgotten password is reset from the e-mailed link", async ({ page }) => {
+    const since = new Date();
+    await page.goto("/forgot-password");
+    await page.getByRole("textbox").first().fill(users.senior);
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    const mail = await latestEmail(users.senior, { since, subject: "Reset your" });
+    await page.goto(extractLink(mail));
+    await page.getByRole("button", { name: "Choose a new password" }).click();
+    await page.waitForURL(/\/auth\/set-password/);
+  });
+
+  test("the sign-in e-mail address refuses unsigned requests", async ({ request }) => {
+    const res = await request.post("/api/auth/email", { data: { user: { email: "x@example.com" }, email_data: { email_action_type: "magiclink", token_hash: "x", token: "1" } } });
+    expect(res.status()).toBe(401);
+  });
+
   test("signed-out visitors are sent to /login with a next parameter", async ({ page }) => {
     await page.goto("/engagements");
     await expect(page).toHaveURL(/\/login\?next=%2Fengagements/);
   });
 
-  test("magic link sign-in from the SMTP sink", async ({ page }) => {
+  test("magic link sign-in, sent from the firm's Microsoft 365 mailbox", async ({ page }) => {
     const since = new Date();
     await page.goto("/login");
     await page.getByRole("tab", { name: "Email me a link" }).click();
@@ -35,7 +51,11 @@ test.describe("auth", () => {
     const mail = await latestEmail(users.clientCfo, { since, subject: "sign-in link" });
     const link = extractLink(mail);
     expect(link).toContain("type=magiclink");
+    /* Sent by the portal, with no copy left in Sent Items, and a mail scanner that opens the link does not use it up. */
+    expect(mail).toMatchObject({ via: "microsoft", saved: false, from: "bridge@kp.test" });
+    await page.request.get(link);
     await page.goto(link);
+    await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL(/\/portal/);
     await expect(page.getByRole("heading", { level: 1, name: /Welcome, Chioma/ })).toBeVisible();
   });

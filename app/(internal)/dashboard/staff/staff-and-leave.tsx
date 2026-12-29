@@ -56,7 +56,7 @@ export function StaffAndLeave({
       <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
         <Card className="overflow-hidden">
           <CardHeader className="flex-row items-center justify-between border-b pb-4"><CardTitle>Staff</CardTitle><span className="text-sm text-muted-foreground">{staff.length} people</span></CardHeader>
-          <Table>
+          <Table cards>
             <TableHeader><TableRow><TableHead>No.</TableHead><TableHead>Name</TableHead><TableHead>Level</TableHead><TableHead>Units</TableHead><TableHead>Availability</TableHead>{canEditStaff ? <TableHead><span className="sr-only">Edit</span></TableHead> : null}</TableRow></TableHeader>
             <TableBody>
               {sorted.map((s, i) => {
@@ -64,12 +64,12 @@ export function StaffAndLeave({
                 const away = next && next.starts_on <= today;
                 return (
                   <TableRow key={s.id}>
-                    <TableCell className="text-muted-foreground">{String(i + 1).padStart(2, "0")}</TableCell>
-                    <TableCell><div className="font-semibold">{s.full_name || s.email}</div><div className="text-xs text-muted-foreground">{s.job_title ?? s.email}</div></TableCell>
-                    <TableCell>{s.staff_level ? STAFF_LEVEL[s.staff_level] : <span className="text-warning">Not set</span>}</TableCell>
-                    <TableCell><span className="flex flex-wrap gap-1">{(unitsOf[s.id] ?? []).map((u) => units.find((x) => x.id === u)).filter(Boolean).map((u) => <Badge key={u!.id} variant="outline">{u!.name}</Badge>)}</span></TableCell>
-                    <TableCell>{next ? <Badge variant={away ? "warning" : "muted"}>{away ? `On leave to ${fmtDate(next.ends_on, "d MMM")}` : `Leave ${fmtDate(next.starts_on, "d MMM")} to ${fmtDate(next.ends_on, "d MMM")}`}</Badge> : <Badge variant="success">Available</Badge>}</TableCell>
-                    {canEditStaff ? <TableCell className="text-right"><Button size="icon-sm" variant="ghost" onClick={() => setEdit(s)} aria-label={`Edit ${s.full_name}`}><Pencil /></Button></TableCell> : null}
+                    <TableCell card="skip" className="text-muted-foreground">{String(i + 1).padStart(2, "0")}</TableCell>
+                    <TableCell card="title"><div className="font-semibold">{s.full_name || s.email}</div><div className="text-xs text-muted-foreground">{s.job_title ?? s.email}</div></TableCell>
+                    <TableCell label="Level">{s.staff_level ? STAFF_LEVEL[s.staff_level] : <span className="text-warning">Not set</span>}</TableCell>
+                    <TableCell label="Units"><span className="flex flex-wrap gap-1">{(unitsOf[s.id] ?? []).map((u) => units.find((x) => x.id === u)).filter(Boolean).map((u) => <Badge key={u!.id} variant="outline">{u!.name}</Badge>)}</span></TableCell>
+                    <TableCell label="Availability">{next ? <Badge variant={away ? "warning" : "muted"}>{away ? `On leave to ${fmtDate(next.ends_on, "d MMM")}` : `Leave ${fmtDate(next.starts_on, "d MMM")} to ${fmtDate(next.ends_on, "d MMM")}`}</Badge> : <Badge variant="success">Available</Badge>}</TableCell>
+                    {canEditStaff ? <TableCell card="corner" className="text-right"><Button size="icon-sm" variant="ghost" onClick={() => setEdit(s)} aria-label={`Edit ${s.full_name}`}><Pencil /></Button></TableCell> : null}
                   </TableRow>
                 );
               })}

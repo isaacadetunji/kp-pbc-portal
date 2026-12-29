@@ -56,7 +56,7 @@ export function ProposalsBoard({
     <div className="space-y-5">
       <PageHeader title="Proposal pipeline" description={`Prospects the ${unit.name.toLowerCase()} unit is pursuing.`}
         actions={canPlan ? <Button onClick={() => setEdit("new")}><Plus /> Add prospect</Button> : null} />
-      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5" role="group" aria-label="Filter by stage">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" role="group" aria-label="Filter by stage">
         {stages.filter((s) => s.is_active).map((s) => {
           const inStage = open.filter((p) => p.stage_id === s.id);
           return (
@@ -72,26 +72,26 @@ export function ProposalsBoard({
       <label className="flex w-fit items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={closed} onChange={(e) => setClosed(e.target.checked)} /> Show closed prospects</label>
       {shown.length === 0 ? <EmptyState>{open.length ? "No prospects at this stage." : closed ? "No closed prospects." : "No prospects yet. Add the first one the unit is pursuing."}</EmptyState> : (
         <Card className="overflow-hidden">
-          <Table>
+          <Table cards>
             <TableHeader><TableRow><TableHead>No.</TableHead><TableHead>Entity</TableHead><TableHead>Industry</TableHead><TableHead>Stage</TableHead><TableHead>Manager</TableHead><TableHead className="text-right">Target fee</TableHead><TableHead>Referral</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
             <TableBody>
               {shown.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="text-muted-foreground">{String(p.serial_no).padStart(2, "0")}</TableCell>
-                  <TableCell className="min-w-44 font-semibold">{p.entity_name}</TableCell>
-                  <TableCell>{industryOf(p.industry_id) ? <Badge variant="outline">{industryOf(p.industry_id)}</Badge> : <span className="text-muted-foreground">Not set</span>}</TableCell>
-                  <TableCell>
+                  <TableCell card="skip" className="text-muted-foreground">{String(p.serial_no).padStart(2, "0")}</TableCell>
+                  <TableCell card="title" className="min-w-44 font-semibold">{p.entity_name}</TableCell>
+                  <TableCell label="Industry">{industryOf(p.industry_id) ? <Badge variant="outline">{industryOf(p.industry_id)}</Badge> : <span className="text-muted-foreground">Not set</span>}</TableCell>
+                  <TableCell label="Stage">
                     {canEdit(p) && !p.is_closed ? (
-                      <NativeSelect className="h-8 min-w-44 text-[13px]" aria-label={`Stage of ${p.entity_name}`} value={p.stage_id} onChange={(e) => move(p, e.target.value)}>
+                      <NativeSelect className="h-8 text-[13px] sm:min-w-44" aria-label={`Stage of ${p.entity_name}`} value={p.stage_id} onChange={(e) => move(p, e.target.value)}>
                         {stages.filter((s) => s.is_active || s.id === p.stage_id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </NativeSelect>
                     ) : <Badge variant={stageOf.get(p.stage_id)?.is_won ? "success" : "info"}>{stageOf.get(p.stage_id)?.name}</Badge>}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">{nameOf(p.manager_id) ? shortName(nameOf(p.manager_id)!) : <span className="text-subtle-foreground">Open</span>}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap">{fmtMoney(p.target_fee)}</TableCell>
-                  <TableCell className="max-w-56 text-muted-foreground">{p.referral ?? "Not recorded"}</TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
+                  <TableCell label="Manager" className="whitespace-nowrap">{nameOf(p.manager_id) ? shortName(nameOf(p.manager_id)!) : <span className="text-subtle-foreground">Open</span>}</TableCell>
+                  <TableCell label="Target fee" className="text-right whitespace-nowrap">{fmtMoney(p.target_fee)}</TableCell>
+                  <TableCell label="Referral" card="wide" className="max-w-56 text-muted-foreground">{p.referral ?? "Not recorded"}</TableCell>
+                  <TableCell card="wide">
+                    <div className="flex gap-1 sm:justify-end">
                       {p.engagement_id ? <Button asChild size="sm" variant="ghost"><Link href={`/engagements/${p.engagement_id}`}>Open engagement</Link></Button>
                         : p.client_id && canCreateEngagement ? <Button asChild size="sm" variant="outline"><Link href={`/engagements/new?client=${p.client_id}`}>Create engagement</Link></Button> : null}
                       {canEdit(p) ? <Button size="icon-sm" variant="ghost" onClick={() => setEdit(p)} aria-label={`Edit ${p.entity_name}`}><Pencil /></Button> : null}

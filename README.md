@@ -23,6 +23,7 @@ One login, two modules. **Dashboard** (`/dashboard`) is internal: allocation, pr
 - **Notifications by role** (Settings > Jobs & reviews, and per engagement under Settings in Bridge). A review due to you is always sent, in the app and by e-mail.
 - **Calendar** (`/dashboard/calendar`): a **Month** view and a **Timeline** view of all your engagements, meetings and events, and the same items in the Outlook feed, now including your activities and reviews.
 - **Comments** (`engagement_comments`). An icon beside the status in the register, in the planning panel and in Bridge. Rest on it to read the latest, click to read all and add one. Firm only.
+- **Phones.** `<Table cards>` turns rows into cards below 640px: give each cell a `label` and mark the `title` and `corner` cells. Fields are 16px on touch screens so iPhones do not zoom. `app/manifest.ts` lets people add the portal to the home screen.
 - **Icon buttons** carry their name on hover and for screen readers: give a button `aria-label` or `title` and `components/hover-labels.tsx` does the rest.
 - **Speed.** Menu clicks show the page outline at once (`loading.tsx`), pages load on hover, and a page seen in the last 20 seconds opens from memory (`staleTimes`). One call, `session_context()`, replaces six lookups per page. To test with network delay run the browser tests with `GATEWAY_LATENCY_MS=60`.
 - **Activity list.** Settings, Jobs has "Download Excel" and "Upload reviewed list". An upload replaces the unit's list; a file with any error changes nothing.
@@ -227,7 +228,7 @@ Emails sent locally (invitations, magic links) appear in Inbucket at http://loca
    ```
 3. **Auth settings.** Disable public sign-ups (invite only). Set the Site URL to your production URL and add `https://YOUR_DOMAIN/**` to redirect URLs. Set the minimum password length to 10. Enable TOTP MFA.
 4. **Email templates.** Paste the three files in `supabase/templates/` into Auth > Email Templates (Invite, Magic Link, Reset Password). They link to `/auth/confirm` with a token hash, which server-side auth needs.
-5. **SMTP.** Auth > SMTP: use a firm mailbox (e.g. Microsoft 365 `smtp.office365.com:587` with a licensed shared mailbox) so emails come from the firm's domain.
+5. **Sign-in e-mails.** Send them from the firm's Outlook mailbox with the Send Email hook: see [docs/microsoft-365-email.md](docs/microsoft-365-email.md). Until then Supabase sends a few per hour itself. Do not use `smtp.office365.com` with a password, because Microsoft is retiring it.
 6. **Realtime.** The migration adds the tables to the `supabase_realtime` publication. Confirm it under Database > Replication.
 7. **Storage.** The migration creates the private `pbc-files` bucket. Set the bucket's file size limit to match the portal setting.
 
@@ -244,7 +245,7 @@ Emails sent locally (invitations, magic links) appear in Inbucket at http://loca
 
 **3. Notification e-mails and the scheduler**
 
-1. E-mail provider: set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend, e.g. `Kreston Pedabo Bridge <pbc@krestonpedabo.com>`). Optional `EMAIL_REPLY_TO`. With `EMAIL_PROVIDER=log` (development) messages are written to the server log, and also sent over plain SMTP to `SMTP_URL` if set (e.g. `smtp://localhost:54325`, the local Supabase Inbucket, so they show at http://localhost:54324).
+1. E-mail provider: use `EMAIL_PROVIDER=microsoft` for the firm's Outlook mailbox ([docs/microsoft-365-email.md](docs/microsoft-365-email.md)). Alternatives: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend, e.g. `Kreston Pedabo Bridge <pbc@krestonpedabo.com>`). Optional `EMAIL_REPLY_TO`. With `EMAIL_PROVIDER=log` (development) messages are written to the server log, and also sent over plain SMTP to `SMTP_URL` if set (e.g. `smtp://localhost:54325`, the local Supabase Inbucket, so they show at http://localhost:54324).
 2. Set `CRON_SECRET` (e.g. `openssl rand -hex 32`) in the app's environment. `POST /api/cron/dispatch` with `Authorization: Bearer $CRON_SECRET` sends pending instant e-mails and the reminders due now. It returns a JSON summary.
 3. Schedule it hourly with **one** of:
    - **Netlify**: `netlify/functions/dispatch.mts` is a scheduled function (`@hourly`). It uses the site `URL` (or `SITE_URL`) and the same `CRON_SECRET`. It runs on published deploys only.
@@ -367,7 +368,7 @@ lib/
   integrations/client-directory/   ClientDirectory interface + mock + REST adapter + sync
   storage/               StorageProvider interface + Supabase provider (+ SharePoint stub)
   supabase/              browser, server and admin clients
-  email/                 provider (Resend / log + SMTP sink), branded templates, dispatcher
+  email/                 providers (Microsoft 365, Resend, SMTP, log), sign-in e-mail hook, branded templates, dispatcher
 supabase/
   migrations/            schema, RLS, workflow functions, audit, views
   seed.sql               engagement types, categories, master checklist

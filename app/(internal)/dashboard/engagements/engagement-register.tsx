@@ -120,7 +120,7 @@ export function EngagementRegister({
 
       {shown.length === 0 ? <EmptyState>{rows.length ? "No engagements match these filters. Try another period." : "No engagements yet."}</EmptyState> : (
         <Card className="overflow-hidden">
-          <Table className="[&_td]:px-2.5 [&_th]:px-2.5 [&_td:first-child]:pl-4 [&_th:first-child]:pl-4">
+          <Table cards className="[&_td]:px-2.5 [&_th]:px-2.5 [&_td:first-child]:pl-4 [&_th:first-child]:pl-4">
             <TableHeader><TableRow><TableHead>Client</TableHead><TableHead>Partner</TableHead><TableHead>Team lead</TableHead><TableHead>Status</TableHead><TableHead><span data-tip="Comments"><MessageSquare className="ml-1.5 size-4" aria-hidden /><span className="sr-only">Comments</span></span></TableHead><TableHead>Ends</TableHead><TableHead>Fee status</TableHead><TableHead>File status</TableHead><TableHead>QC status</TableHead><TableHead><span className="sr-only">Lock</span></TableHead></TableRow></TableHeader>
             <TableBody>
               {shown.map((r) => {
@@ -128,20 +128,20 @@ export function EngagementRegister({
                 const end = r.planned_end ?? r.report_due;
                 return (
                   <TableRow key={r.id} className="cursor-pointer" onClick={() => setOpenId(r.id)}>
-                    <TableCell className="min-w-48">
+                    <TableCell card="title" className="min-w-48">
                       <button className="text-left font-semibold hover:text-primary focus-visible:underline" onClick={(e) => { e.stopPropagation(); setOpenId(r.id); }}>{r.client_name}</button>
                       <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><span>{r.type_name} FY{r.fy}</span><span className="font-mono text-[11px]">{r.code}</span>
                         {r.rolled_over ? <span className="inline-flex items-center gap-1 font-medium text-info"><RotateCw className="size-3" /> Rolled over</span> : null}</div>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{who(r.id, "partner") ? shortName(who(r.id, "partner")!) : <span className="text-subtle-foreground">Open</span>}</TableCell>
-                    <TableCell className="whitespace-nowrap">{who(r.id, "lead") ? shortName(who(r.id, "lead")!) : <span className="text-subtle-foreground">Open</span>}</TableCell>
-                    <TableCell>{r.on_hold ? <Badge dot variant="warning">Suspended</Badge> : <EngagementStatusBadge status={r.status} />}</TableCell>
-                    <TableCell>{r.fee_status ? <CommentButton engagementId={r.id} title={`${r.client_name}, ${r.code}`} comments={notes.get(r.id) ?? []} userId={userId} readOnly={Boolean(r.locked_at)} /> : null}</TableCell>
-                    <TableCell className={cn("whitespace-nowrap", late && "font-semibold text-danger")}>{end ? fmtDate(end, "d MMM yy") : <span className="text-subtle-foreground">Not set</span>}{late ? <span className="block text-xs font-medium">Past its date</span> : null}</TableCell>
-                    <TableCell>{r.fee_status ? <Badge dot variant={FEE_STATUS[r.fee_status].variant}>{FEE_STATUS[r.fee_status].label}</Badge> : null}</TableCell>
-                    <TableCell>{r.file_status ? <Badge dot variant={FILE_STATUS[r.file_status].variant}>{FILE_STATUS[r.file_status].label}</Badge> : null}</TableCell>
-                    <TableCell>{r.qc_status ? <Badge dot variant={QC_STATUS[r.qc_status].variant}>{QC_STATUS[r.qc_status].label}</Badge> : null}</TableCell>
-                    <TableCell>{r.locked_at ? <span data-tip="Locked"><Lock className="size-4 text-muted-foreground" aria-label="Locked" /></span> : null}</TableCell>
+                    <TableCell label="Partner" className="whitespace-nowrap">{who(r.id, "partner") ? shortName(who(r.id, "partner")!) : <span className="text-subtle-foreground">Open</span>}</TableCell>
+                    <TableCell label="Team lead" className="whitespace-nowrap">{who(r.id, "lead") ? shortName(who(r.id, "lead")!) : <span className="text-subtle-foreground">Open</span>}</TableCell>
+                    <TableCell label="Status">{r.on_hold ? <Badge dot variant="warning">Suspended</Badge> : <EngagementStatusBadge status={r.status} />}</TableCell>
+                    <TableCell card="corner">{r.fee_status ? <CommentButton engagementId={r.id} title={`${r.client_name}, ${r.code}`} comments={notes.get(r.id) ?? []} userId={userId} readOnly={Boolean(r.locked_at)} /> : null}</TableCell>
+                    <TableCell label="Ends" className={cn("whitespace-nowrap", late && "font-semibold text-danger")}>{end ? fmtDate(end, "d MMM yy") : <span className="text-subtle-foreground">Not set</span>}{late ? <span className="block text-xs font-medium">Past its date</span> : null}</TableCell>
+                    <TableCell label={r.fee_status ? "Fee status" : undefined}>{r.fee_status ? <Badge dot variant={FEE_STATUS[r.fee_status].variant}>{FEE_STATUS[r.fee_status].label}</Badge> : null}</TableCell>
+                    <TableCell label={r.file_status ? "File status" : undefined}>{r.file_status ? <Badge dot variant={FILE_STATUS[r.file_status].variant}>{FILE_STATUS[r.file_status].label}</Badge> : null}</TableCell>
+                    <TableCell label={r.qc_status ? "QC status" : undefined}>{r.qc_status ? <Badge dot variant={QC_STATUS[r.qc_status].variant}>{QC_STATUS[r.qc_status].label}</Badge> : null}</TableCell>
+                    <TableCell label={r.locked_at ? "Locked" : undefined}>{r.locked_at ? <span data-tip="Locked"><Lock className="size-4 text-muted-foreground" aria-label="Locked" /></span> : null}</TableCell>
                   </TableRow>
                 );
               })}

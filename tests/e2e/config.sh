@@ -22,6 +22,8 @@ GOTRUE_PORT="${GOTRUE_PORT:-54331}"
 POSTGREST_PORT="${POSTGREST_PORT:-54332}"
 STORAGE_PORT="${STORAGE_PORT:-54333}"
 SMTP_PORT="${SMTP_PORT:-54325}"
+MSGRAPH_PORT="${MSGRAPH_PORT:-54326}"
+HOOK_SECRET="v1,whsec_a3AtZTJlLWhvb2stc2VjcmV0LWZvci10ZXN0cy1vbmx5"
 APP_PORT="${APP_PORT:-3000}"
 
 # Hostname used by the browser and by email links. Keep "localhost" (cookies are per host).

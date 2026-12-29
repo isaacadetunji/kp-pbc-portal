@@ -95,7 +95,7 @@ function layout(i: LayoutInput): string {
 }
 
 function textLayout(lines: (string | null | undefined | false)[], brand: EmailBrand, footer: string): string {
-  return [...lines.filter((l): l is string => typeof l === "string"), "", "--", footer, `${brand.firmName} · ${brand.portalName}`, brand.siteUrl].join("\n");
+  return [...lines.filter((l): l is string => typeof l === "string"), "", footer, `${brand.firmName} · ${brand.portalName}`, brand.siteUrl].join("\n");
 }
 
 const FOOTER_TEAM = "You receive these e-mails as a member of the engagement team. A partner, the team lead or a manager can change them in the engagement's Settings tab.";
@@ -309,6 +309,24 @@ export function renderReminderEmail(input: {
     footer,
   );
   return { subject, html, text };
+}
+
+/** One short message with an optional button or code: sign-in links, invitations, account notices. */
+export function renderNoticeEmail(i: {
+  brand: EmailBrand; name: string | null; email: string;
+  subject: string; heading: string; body: string; cta?: { label: string; url: string }; code?: string;
+}): RenderedEmail {
+  const { brand } = i;
+  const greeting = `Dear ${firstName(i.name, i.email)},`;
+  const footer = `Do not forward this message. ${brand.firmName} will never ask for your password.`;
+  return {
+    subject: i.subject,
+    html: layout({
+      brand, preheader: i.body, heading: i.heading, greeting, introHtml: `<p style="margin:0">${esc(i.body)}</p>`, cta: i.cta, footerNote: footer,
+      bodyHtml: i.code ? `<p style="margin:20px 0 0;font-size:28px;font-weight:700;letter-spacing:.2em;color:#102a43">${esc(i.code)}</p>` : "",
+    }),
+    text: textLayout([greeting, "", i.body, "", i.code, i.cta && `${i.cta.label}: ${i.cta.url}`], brand, footer),
+  };
 }
 
 /** A small test message for Settings > Notifications. */

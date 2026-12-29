@@ -98,7 +98,7 @@ export function JobBoard({ engagement: e, activities, reviews, people, holders, 
         }))} /></Card>
       ) : shown.length === 0 ? <EmptyState>{canPlan ? "Nothing in scope for this phase. Tick \"Show activities not in scope\" to pick from the template." : "Nothing in scope for this phase yet."}</EmptyState> : (
         <Card className="overflow-hidden">
-          <Table>
+          <Table cards>
             <TableHeader><TableRow>{canPlan ? <TableHead>In scope</TableHead> : null}<TableHead>Code</TableHead><TableHead>Activity</TableHead><TableHead>Owner</TableHead><TableHead className="text-right">Hours used / planned</TableHead><TableHead>Days</TableHead><TableHead>Reviews</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
             <TableBody>
               {shown.map((a) => {
@@ -107,14 +107,14 @@ export function JobBoard({ engagement: e, activities, reviews, people, holders, 
                 const over = Number(a.actual_hours ?? 0) > Number(a.planned_hours ?? Infinity);
                 return (
                   <TableRow key={a.id} className={cn("cursor-pointer", !a.is_active && "opacity-60")} onClick={() => setOpenId(a.id)}>
-                    {canPlan ? <TableCell onClick={(x) => x.stopPropagation()}><input type="checkbox" className="size-4 accent-[var(--primary)]" aria-label={`${a.code} in scope`} checked={a.is_active} disabled={a.status === "in_review" || a.status === "complete"} onChange={(x) => call("save_job_activity", { p_id: a.id, p: { is_active: x.target.checked } })} /></TableCell> : null}
-                    <TableCell className="font-mono text-xs whitespace-nowrap">{a.code}</TableCell>
-                    <TableCell className="min-w-56"><button className="text-left font-medium hover:text-primary" onClick={(x) => { x.stopPropagation(); setOpenId(a.id); }}>{a.title}</button></TableCell>
-                    <TableCell className="whitespace-nowrap">{owner ? shortName(owner.name) : <span className="text-subtle-foreground">Open</span>}</TableCell>
-                    <TableCell className={cn("text-right", over && "font-semibold text-danger")}>{a.actual_hours ?? 0} / {a.planned_hours ?? "0"}</TableCell>
-                    <TableCell className={cn("whitespace-nowrap", a.ends_on && a.ends_on < today && ["not_started", "in_progress", "returned"].includes(a.status) && a.is_active && "font-medium text-danger")}>{days(a)}</TableCell>
-                    <TableCell><span className="flex gap-1">{(rv.length ? rv : a.levels.map((l) => ({ level: l, status: "waiting" as const }))).map((r) => <span key={r.level} title={`${REVIEW_LEVEL[r.level].label}: ${CHIP_TEXT[r.status]}`} className={cn("grid h-6 min-w-6 place-items-center rounded-[4px] border px-1 text-[10px] font-semibold", CHIP[r.status])}>{REVIEW_LEVEL[r.level].short}<span className="sr-only"> {CHIP_TEXT[r.status]}</span></span>)}</span></TableCell>
-                    <TableCell><Badge variant={JOB_STATUS[a.status].variant}>{JOB_STATUS[a.status].label}</Badge></TableCell>
+                    {canPlan ? <TableCell card="corner" onClick={(x) => x.stopPropagation()}><input type="checkbox" className="size-4 accent-[var(--primary)]" aria-label={`${a.code} in scope`} checked={a.is_active} disabled={a.status === "in_review" || a.status === "complete"} onChange={(x) => call("save_job_activity", { p_id: a.id, p: { is_active: x.target.checked } })} /></TableCell> : null}
+                    <TableCell label="Code" className="font-mono text-xs whitespace-nowrap">{a.code}</TableCell>
+                    <TableCell card="title" className="min-w-56"><button className="text-left font-medium hover:text-primary" onClick={(x) => { x.stopPropagation(); setOpenId(a.id); }}>{a.title}</button></TableCell>
+                    <TableCell label="Owner" className="whitespace-nowrap">{owner ? shortName(owner.name) : <span className="text-subtle-foreground">Open</span>}</TableCell>
+                    <TableCell label="Hours used / planned" className={cn("text-right", over && "font-semibold text-danger")}>{a.actual_hours ?? 0} / {a.planned_hours ?? "0"}</TableCell>
+                    <TableCell label="Days" className={cn("whitespace-nowrap", a.ends_on && a.ends_on < today && ["not_started", "in_progress", "returned"].includes(a.status) && a.is_active && "font-medium text-danger")}>{days(a)}</TableCell>
+                    <TableCell label="Reviews"><span className="flex gap-1">{(rv.length ? rv : a.levels.map((l) => ({ level: l, status: "waiting" as const }))).map((r) => <span key={r.level} title={`${REVIEW_LEVEL[r.level].label}: ${CHIP_TEXT[r.status]}`} className={cn("grid h-6 min-w-6 place-items-center rounded-[4px] border px-1 text-[10px] font-semibold", CHIP[r.status])}>{REVIEW_LEVEL[r.level].short}<span className="sr-only"> {CHIP_TEXT[r.status]}</span></span>)}</span></TableCell>
+                    <TableCell label="Status"><Badge variant={JOB_STATUS[a.status].variant}>{JOB_STATUS[a.status].label}</Badge></TableCell>
                   </TableRow>
                 );
               })}

@@ -72,7 +72,7 @@ export function UsersAdmin({ users, me, myRole }: { users: Profile[]; me: string
         <p className="text-sm text-muted-foreground">Client users are invited from an engagement&apos;s Team & client access tab. Here you can deactivate them or require MFA.</p>
       ) : null}
       <Card className="overflow-hidden">
-        <Table>
+        <Table cards>
           <TableHeader>
             <TableRow>
               <TableHead>User</TableHead>
@@ -85,11 +85,11 @@ export function UsersAdmin({ users, me, myRole }: { users: Profile[]; me: string
           <TableBody>
             {rows.map((u) => (
               <TableRow key={u.id}>
-                <TableCell>
+                <TableCell card="title">
                   <div className="font-medium">{u.full_name || "Not set"}</div>
                   <div className="text-xs text-muted-foreground">{u.email}{u.job_title ? ` · ${u.job_title}` : ""}</div>
                 </TableCell>
-                <TableCell>
+                <TableCell label="Role">
                   {u.app_role === "client" ? (
                     <Badge variant="info">Client</Badge>
                   ) : (
@@ -107,13 +107,13 @@ export function UsersAdmin({ users, me, myRole }: { users: Profile[]; me: string
                     </Select>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell label="MFA required">
                   <Switch defaultChecked={u.mfa_required} onCheckedChange={(v) => patch(u.id, { userId: u.id, mfaRequired: v })} aria-label="Require MFA" />
                 </TableCell>
-                <TableCell>
+                <TableCell label="Active">
                   <Switch defaultChecked={u.is_active} disabled={u.id === me} onCheckedChange={(v) => patch(u.id, { userId: u.id, isActive: v })} aria-label="Active" />
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : "Not set"}</TableCell>
+                <TableCell label="Last seen" className="text-xs text-muted-foreground">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : "Not set"}</TableCell>
               </TableRow>
             ))}
             {rows.length === 0 ? (

@@ -14,6 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: `${brand.portal_name} · ${brand.firm_name}`, template: `%s · ${brand.portal_name}` },
     description: `${brand.firm_name} secure client information request portal`,
     robots: { index: false, follow: false },
+    icons: { icon: [{ url: "/icons/icon-32.png", sizes: "32x32" }, { url: "/icons/icon-192.png", sizes: "192x192" }], apple: "/icons/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: brand.product_short || "Bridge", statusBarStyle: "default" },
   };
 }
 

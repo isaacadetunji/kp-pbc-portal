@@ -32,6 +32,7 @@ test.describe("client invitations", () => {
     const ctx = await browser.newContext();
     const invitee = await ctx.newPage();
     await invitee.goto(link);
+    await invitee.getByRole("button", { name: "Accept invitation" }).click();
     await invitee.waitForURL(/\/auth\/set-password/);
     await invitee.locator("#pw").fill(password);
     await invitee.locator("#pw2").fill(password);

@@ -19,6 +19,6 @@ export function serverEnv() {
     clientApiAuthScheme: process.env.CLIENT_API_AUTH_SCHEME ?? "Bearer",
     clientApiTimeoutMs: Number(process.env.CLIENT_API_TIMEOUT_MS ?? 15000),
     sessionIdleMinutes: Number(process.env.SESSION_IDLE_MINUTES ?? 30),
-    emailProvider: (process.env.EMAIL_PROVIDER ?? "supabase") as "supabase" | "resend" | "graph",
+    emailProvider: (process.env.EMAIL_PROVIDER ?? "supabase") as string,
   };
 }

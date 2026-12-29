@@ -119,6 +119,9 @@ export function AllocationTable({
         <NativeSelect className="w-auto" aria-label="Engagement" value={state} onChange={(e) => setState(e.target.value)}>
           <option value="">Created or not</option><option value="open">Not yet created</option><option value="created">Engagement created</option>
         </NativeSelect>
+        <NativeSelect className="w-auto sm:hidden" aria-label="Sort by" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(":"); setSort({ key: key as typeof sort.key, dir: Number(dir) as 1 | -1 }); }}>
+          <option value="name:1">Sort by client</option><option value="partner:1">Sort by partner</option><option value="industry:1">Sort by industry</option><option value="fee:-1">Highest fee first</option><option value="quarter:1">Earliest period first</option>
+        </NativeSelect>
         <div className="relative ml-auto w-full sm:w-64">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter clients" aria-label="Filter clients" className="pl-9" />
@@ -127,7 +130,7 @@ export function AllocationTable({
 
       {shown.length === 0 ? <EmptyState>No clients match. Clear a filter, or add the client under Client records.</EmptyState> : (
         <Card className="overflow-hidden">
-          <Table>
+          <Table cards>
             <TableHeader>
               <TableRow>
                 {head("name", "Client")}{head("industry", "Industry")}{head("partner", "Partner")}{head("manager", "Manager")}{head("lead", "Team lead")}
@@ -140,7 +143,7 @@ export function AllocationTable({
                 const a = r.allocation;
                 return (
                   <TableRow key={r.id}>
-                    <TableCell className="min-w-52">
+                    <TableCell card="title" className="min-w-52">
                       <div className="font-semibold">{r.name}</div>
                       <div className="text-xs text-muted-foreground">
                         {r.engagements.length ? r.engagements.map((e, i) => (
@@ -148,16 +151,16 @@ export function AllocationTable({
                         )) : "Not yet created"}
                       </div>
                     </TableCell>
-                    <TableCell>{r.industry ? <Badge variant="outline">{r.industry}</Badge> : <span className="text-muted-foreground">Not set</span>}</TableCell>
+                    <TableCell label="Industry">{r.industry ? <Badge variant="outline">{r.industry}</Badge> : <span className="text-muted-foreground">Not set</span>}</TableCell>
                     {[a?.partner_id, a?.manager_id, a?.lead_id].map((id, i) => (
-                      <TableCell key={i} className="whitespace-nowrap">{id ? shortName(nameOf(id)) : <span className="text-subtle-foreground">Open</span>}</TableCell>
+                      <TableCell key={i} label={["Partner", "Manager", "Team lead"][i]} className="whitespace-nowrap">{id ? shortName(nameOf(id)) : <span className="text-subtle-foreground">Open</span>}</TableCell>
                     ))}
-                    <TableCell className="text-right whitespace-nowrap">{a?.fee ? fmtMoney(a.fee) : <span className="text-subtle-foreground">Not set</span>}</TableCell>
-                    <TableCell>{a?.quarter ? <Badge variant="info">Q{a.quarter}</Badge> : <Badge variant="muted">Unset</Badge>}</TableCell>
-                    <TableCell className={r.is_pie ? "font-semibold" : "text-muted-foreground"}>{r.is_pie ? "Yes" : "No"}</TableCell>
-                    <TableCell>{r.has_foreign_affiliate ? <span className="font-medium">{r.affiliate_location ?? "Yes"}</span> : <span className="text-muted-foreground">{r.affiliate_location ?? "No"}</span>}</TableCell>
-                    <TableCell><Avatars people={(a?.member_ids ?? []).map((id) => person.get(id)).filter((p): p is StaffPerson => Boolean(p))} /></TableCell>
-                    <TableCell className="sticky right-0 bg-card">
+                    <TableCell label="Fee" className="text-right whitespace-nowrap">{a?.fee ? fmtMoney(a.fee) : <span className="text-subtle-foreground">Not set</span>}</TableCell>
+                    <TableCell label="Period">{a?.quarter ? <Badge variant="info">Q{a.quarter}</Badge> : <Badge variant="muted">Unset</Badge>}</TableCell>
+                    <TableCell label="Public interest entity" className={r.is_pie ? "font-semibold" : "text-muted-foreground"}>{r.is_pie ? "Yes" : "No"}</TableCell>
+                    <TableCell label="Foreign parent or subsidiary">{r.has_foreign_affiliate ? <span className="font-medium">{r.affiliate_location ?? "Yes"}</span> : <span className="text-muted-foreground">{r.affiliate_location ?? "No"}</span>}</TableCell>
+                    <TableCell label="Team"><Avatars people={(a?.member_ids ?? []).map((id) => person.get(id)).filter((p): p is StaffPerson => Boolean(p))} /></TableCell>
+                    <TableCell card="wide" className="sticky right-0 bg-card">
                       <div className="flex justify-end gap-1">
                         {canCreate && !r.engagements.length ? <Button asChild size="sm" variant="outline"><Link href={`/engagements/new?client=${r.id}&year=${year}`}>Create</Link></Button> : null}
                         {canPlan ? <Button size="icon-sm" variant="ghost" onClick={() => setEdit(r)} aria-label={`Allocate ${r.name}`}><Pencil /></Button> : null}

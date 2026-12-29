@@ -8,8 +8,8 @@ import { NextResponse, type NextRequest } from "next/server";
  *  3. sends signed-out users to /login
  * Role-based routing (staff vs client) happens in the route-group layouts.
  */
-// /api/cron authenticates with CRON_SECRET; /api/calendar is token-gated in the route (no user session)
-const PUBLIC_PATHS = ["/login", "/auth", "/forgot-password", "/api/cron", "/api/calendar"];
+// /api/cron authenticates with CRON_SECRET; /api/auth/email with the Supabase hook signature; /api/calendar is token-gated in the route (no user session)
+const PUBLIC_PATHS = ["/login", "/auth", "/forgot-password", "/api/cron", "/api/calendar", "/api/auth"];
 const ACTIVITY_COOKIE = "kp_last_activity";
 
 export async function proxy(request: NextRequest) {
@@ -77,5 +77,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

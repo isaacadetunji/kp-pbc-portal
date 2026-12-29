@@ -145,7 +145,7 @@ export function SettingsForm({
           </div>
           <div className="rounded-lg border p-3">
             <div className="text-xs text-muted-foreground">Email</div>
-            <div className="mt-1 font-medium capitalize">{integrations.email === "supabase" ? "Supabase Auth emails" : integrations.email}</div>
+            <div className="mt-1 font-medium">{({ microsoft: "Microsoft 365", resend: "Resend", smtp: "SMTP", log: "Not connected yet" } as Record<string, string>)[integrations.email] ?? integrations.email}</div>
           </div>
         </CardContent>
       </Card>

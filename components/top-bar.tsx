@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Briefcase, Search } from "lucide-react";
+import { flushSync } from "react-dom";
+import { ChevronRight, Briefcase, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -45,31 +47,40 @@ export function QuickFind() {
     return () => { live = false; };
   }, [q]);
   useEffect(() => {
-    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) { setOpen(false); setPhone(false); } };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, []);
-  const go = (h: Hit) => { setOpen(false); setQ(""); router.push(`/engagements/${h.id}`); };
+  const go = (h: Hit) => { setOpen(false); setPhone(false); setQ(""); router.push(`/engagements/${h.id}`); };
   const shown = open && hits;
+  const input = useRef<HTMLInputElement>(null);
+  const [phone, setPhone] = useState(false);
+  const close = () => { setPhone(false); setOpen(false); setQ(""); };
 
   return (
-    <div ref={root} className="relative hidden w-64 sm:block xl:w-80">
+    <>
+    {/* Phones: the icon opens the search across the top bar. It must be focused in the same tap for the keyboard to appear. */}
+    <Button size="icon" variant="ghost" className="sm:hidden" aria-label="Find a client or engagement" onClick={() => { flushSync(() => setPhone(true)); input.current?.focus(); }}><Search /></Button>
+    <div ref={root} className={cn("sm:relative sm:block sm:w-64 sm:p-0 xl:w-80", phone ? "absolute inset-0 z-10 flex items-center gap-1 bg-card px-4 sm:z-auto sm:bg-transparent" : "hidden")}>
+      <div className="relative flex-1">
       <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle-foreground" aria-hidden />
-      <input value={q} role="combobox" aria-label="Find an engagement" aria-expanded={Boolean(shown)} aria-controls="quick-find" aria-activedescendant={shown && hits.length ? `qf-${at}` : undefined}
+      <input ref={input} value={q} role="combobox" aria-label="Find an engagement" aria-expanded={Boolean(shown)} aria-controls="quick-find" aria-activedescendant={shown && hits.length ? `qf-${at}` : undefined}
         placeholder="Find a client or engagement" autoComplete="off"
         onFocus={() => { all.current = null; void load(); setOpen(true); }} onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
+          if (e.key === "Escape") { setOpen(false); setPhone(false); }
           if (!hits?.length) return;
           if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt((i) => (i + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length); }
           if (e.key === "Enter") { e.preventDefault(); go(hits[at]!); }
         }}
         className="h-9 w-full rounded-lg border bg-muted/50 pr-3 pl-9 text-[13px] placeholder:text-subtle-foreground hover:border-border-strong focus:border-ring focus:bg-card focus:ring-[3px] focus:ring-ring/30 focus:outline-none" />
+      </div>
+      {phone ? <Button size="icon" variant="ghost" className="sm:hidden" aria-label="Close search" onClick={close}><X /></Button> : null}
       {shown ? (
-        <ul id="quick-find" role="listbox" aria-label="Engagements" className="absolute top-11 right-0 left-0 z-50 overflow-hidden rounded-xl border bg-popover py-1 shadow-lg">
+        <ul id="quick-find" role="listbox" aria-label="Engagements" className="absolute top-[60px] right-2 left-2 sm:top-11 sm:right-0 sm:left-0 z-50 overflow-hidden rounded-xl border bg-popover py-1 shadow-lg">
           {hits.length === 0 ? <li className="px-4 py-3 text-sm text-muted-foreground">Nothing matches.</li> : hits.map((h, i) => (
             <li key={h.id} id={`qf-${i}`} role="option" aria-selected={i === at}>
-              <Link href={`/engagements/${h.id}`} tabIndex={-1} prefetch={false} onMouseEnter={() => setAt(i)} onClick={() => { setOpen(false); setQ(""); }} className={cn("flex items-center gap-3 px-3 py-2 text-sm", i === at && "bg-accent")}>
+              <Link href={`/engagements/${h.id}`} tabIndex={-1} prefetch={false} onMouseEnter={() => setAt(i)} onClick={close} className={cn("flex items-center gap-3 px-3 py-2 text-sm", i === at && "bg-accent")}>
                 <Briefcase className="size-4 shrink-0 text-primary" aria-hidden />
                 <span className="min-w-0"><span className="block truncate font-medium">{h.clients?.name}</span><span className="block truncate text-xs text-muted-foreground">{h.engagement_types?.name} FY{h.period_end.slice(0, 4)}, {h.code}</span></span>
               </Link>
@@ -78,5 +89,6 @@ export function QuickFind() {
         </ul>
       ) : null}
     </div>
+    </>
   );
 }

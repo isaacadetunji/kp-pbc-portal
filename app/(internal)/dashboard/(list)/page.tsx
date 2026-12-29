@@ -24,7 +24,7 @@ function Kpi({ label, value, note, icon: Icon, tone }: { label: string; value: n
   return (
     <Card>
       <CardContent className="px-5 py-4">
-        <div className="flex items-center gap-2.5 text-[13px] font-medium text-muted-foreground"><span className={`grid size-7 shrink-0 place-items-center rounded-lg ${tone}`}><Icon className="size-4" /></span>{label}</div>
+        <div className="flex min-h-8 items-center gap-2.5 leading-4 text-[13px] font-medium text-muted-foreground"><span className={`grid size-7 shrink-0 place-items-center rounded-lg ${tone}`}><Icon className="size-4" /></span>{label}</div>
         <div className="mt-2.5 text-[30px] leading-9 font-bold tabular">{value}</div>
         <div className="mt-0.5 text-xs text-muted-foreground">{note}</div>
       </CardContent>
@@ -83,7 +83,7 @@ export default async function DashboardPage() {
         description={[fmtDate(today, "EEEE, d MMMM yyyy"), unit ? `${unit.name} unit` : null, half].filter(Boolean).join(", ")}
         actions={perms.create_engagements ? <Button asChild><Link href="/engagements/new"><Plus /> Create engagement</Link></Button> : null}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi label="Active engagements" value={engagements.length} note="you are on" icon={Briefcase} tone="bg-accent text-primary" />
         <Kpi label="Reviews due" value={work.reviews.length} note="waiting for you" icon={Hourglass} tone="bg-review-soft text-review" />
         <Kpi label="Overdue from clients" value={overdue.length} note="requests assigned to you" icon={Clock} tone="bg-danger-soft text-danger" />

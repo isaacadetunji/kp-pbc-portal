@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { loginWithPassword } from "../helpers/auth.mts";
 import { users } from "../helpers/env.mts";
+import { latestEmail } from "../helpers/mailbox.mts";
 
 test.describe("admin (super admin)", () => {
   const pages: [string, string][] = [
@@ -31,4 +32,23 @@ test.describe("admin (super admin)", () => {
     await page.goto("/admin/users");
     await expect(page.getByRole("heading", { level: 1, name: "Users & access" })).toHaveCount(0);
   });
+});
+
+test("Settings shows the Microsoft 365 connection, warns before its secret expires, and sends a test", async ({ page }) => {
+  await loginWithPassword(page, users.superAdmin);
+  await page.goto("/admin/settings/notifications");
+  await expect(page.getByText("Microsoft 365", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sent by the portal")).toBeVisible();
+  await expect(page.getByText(/secret expires in \d+ days/)).toBeVisible();
+  const since = new Date();
+  /* Microsoft asks for a pause once: the portal waits and sends. */
+  await page.request.post("http://127.0.0.1:54326/__fail", { data: { status: 429, times: 1, retryAfter: 1 } });
+  await page.getByRole("button", { name: "Send me a test e-mail" }).click();
+  await expect(page.getByText(`Test e-mail sent to ${users.superAdmin}`)).toBeVisible();
+  const mail = await latestEmail(users.superAdmin, { since, subject: "Test e-mail" });
+  expect(mail).toMatchObject({ via: "microsoft", saved: true });
+  /* A refused mailbox is explained in plain words. */
+  await page.request.post("http://127.0.0.1:54326/__fail", { data: { status: 403, code: "ErrorAccessDenied", times: 1 } });
+  await page.getByRole("button", { name: "Send me a test e-mail" }).click();
+  await expect(page.getByText(/may not send from bridge@kp.test/)).toBeVisible();
 });
